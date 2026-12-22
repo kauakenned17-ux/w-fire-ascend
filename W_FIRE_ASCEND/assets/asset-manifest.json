@@ -1,0 +1,13 @@
+{
+  "project": "W FIRE ASCEND",
+  "budget_brl": 0,
+  "policy": "No paid APIs, credits, subscriptions, or assets with unclear licenses.",
+  "folders": {
+    "weapons": "assets/models/weapons/",
+    "characters": "assets/models/characters/",
+    "environment": "assets/models/environment/",
+    "textures": "assets/textures/"
+  },
+  "asset_status": "ready_for_free_assets",
+  "models": []
+}
