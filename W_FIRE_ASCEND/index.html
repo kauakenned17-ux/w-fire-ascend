@@ -470,18 +470,39 @@ let CT=null;function clayTex(){if(CT)return CT;const c=document.createElement('c
 let TT=null;
 function tacticalTex(){if(TT)return TT;const cv=document.createElement('canvas');cv.width=cv.height=256;const cx=cv.getContext('2d'),im=cx.createImageData(256,256);for(let y=0;y<256;y++)for(let x=0;x<256;x++){const i=(y*256+x)*4;const wave=Math.sin(x*.19)*2.2+Math.cos(y*.17)*2.0+Math.sin((x+y)*.071)*2.8+Math.cos((x-y)*.043)*2.4;const grain=(Math.random()-.5)*15;const v=clamp(232+wave+grain,190,255)|0;im.data[i]=v;im.data[i+1]=v;im.data[i+2]=v;im.data[i+3]=255;}cx.putImageData(im,0,0);TT=new THREE.CanvasTexture(cv);TT.wrapS=TT.wrapT=THREE.RepeatWrapping;TT.anisotropy=Math.min(8,renderer&&renderer.capabilities?renderer.capabilities.getMaxAnisotropy():4);TT.generateMipmaps=true;TT.minFilter=THREE.LinearMipmapLinearFilter;TT.magFilter=THREE.LinearFilter;return TT;}
 let PBR=null;
-function pbrMaps(){if(PBR)return PBR;const size=256,make=()=>{const c=document.createElement('canvas');c.width=c.height=size;return c;};
+function pbrMaps(){
+ if(PBR)return PBR;
+ // Textura procedural PBR compartilhada: microgrão, poros, riscos e relevo sutil.
+ // Resolução contida para manter o custo de memória baixo em PCs modestos.
+ const size=256,make=()=>{const c=document.createElement('canvas');c.width=c.height=size;return c;};
  const color=make(),rough=make(),normal=make(),cc=color.getContext('2d'),rc=rough.getContext('2d'),nc=normal.getContext('2d');
- cc.fillStyle='#bfc2c4';cc.fillRect(0,0,size,size);rc.fillStyle='#d8d8d8';rc.fillRect(0,0,size,size);nc.fillStyle='rgb(128,128,255)';nc.fillRect(0,0,size,size);
- for(let i=0;i<1800;i++){const x=Math.random()*size,y=Math.random()*size,r=.4+Math.random()*2.2,v=125+Math.random()*110;cc.fillStyle=`rgba(${v|0},${v|0},${v|0},.12)`;cc.beginPath();cc.arc(x,y,r,0,Math.PI*2);cc.fill();rc.fillStyle=`rgba(${Math.random()>.5?255:30},${Math.random()>.5?255:30},${Math.random()>.5?255:30},.12)`;rc.fillRect(x,y,r*2,r*2);}
- // Fine seams and shallow surface scoring add scale without heavy geometry.
- for(let y=16;y<size;y+=64){cc.fillStyle='rgba(25,30,35,.10)';cc.fillRect(0,y,size,1);rc.fillStyle='rgba(255,255,255,.16)';rc.fillRect(0,y,size,1);}
- for(let x=16;x<size;x+=64){cc.fillStyle='rgba(25,30,35,.08)';cc.fillRect(x,0,1,size);}
- // Convert the same fine-scale surface relief into a tangent-space normal map.
- const heights=new Float32Array(size*size),nd=nc.createImageData(size,size);for(let y=0;y<size;y++)for(let x=0;x<size;x++)heights[y*size+x]=Math.sin(x*.17)*.35+Math.cos(y*.13)*.3+Math.sin((x+y)*.071)*.22+Math.cos((x-y)*.047)*.18;
- for(let y=0;y<size;y++)for(let x=0;x<size;x++){const at=(y*size+x)*4,hx=heights[y*size+((x+1)%size)]-heights[y*size+((x+size-1)%size)],hy=heights[((y+1)%size)*size+x]-heights[((y+size-1)%size)*size+x],nx=-hx*.9,ny=-hy*.9,nz=1,l=Math.hypot(nx,ny,nz);nd.data[at]=((nx/l)*.5+.5)*255;nd.data[at+1]=((ny/l)*.5+.5)*255;nd.data[at+2]=((nz/l)*.5+.5)*255;nd.data[at+3]=255;}nc.putImageData(nd,0,0);
+ const seed=0x51f15e,rand=(()=>{let n=seed;return()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296;};})();
+ const h=new Float32Array(size*size),grain=new Float32Array(size*size);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*size+x,coarse=Math.sin(x*.045+Math.sin(y*.031)*2.1)*.24+Math.cos(y*.052+Math.sin(x*.027)*1.8)*.22;
+  const medium=Math.sin(x*.19+y*.11)*.10+Math.cos(y*.23-x*.08)*.08;
+  const fine=(rand()-.5)*.18;
+  grain[i]=rand();h[i]=coarse+medium+fine;
+ }
+ const cd=cc.createImageData(size,size),rd=rc.createImageData(size,size),nd=nc.createImageData(size,size);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*size+x,p=i*4,v=grain[i],height=h[i];
+  const pores=(v>.91?-.10:0)+(v<.055?.055:0),tone=Math.max(0,Math.min(255,190+height*115+pores*255));
+  cd.data[p]=tone;cd.data[p+1]=tone;cd.data[p+2]=Math.min(255,tone+2);cd.data[p+3]=255;
+  const rv=Math.max(0,Math.min(255,202+height*65+(v-.5)*48));rd.data[p]=rd.data[p+1]=rd.data[p+2]=rv;rd.data[p+3]=255;
+  const dx=h[y*size+((x+1)%size)]-h[y*size+((x+size-1)%size)],dy=h[((y+1)%size)*size+x]-h[((y+size-1)%size)*size+x];
+  let nx=-dx*2.4,ny=-dy*2.4,nz=1,l=Math.hypot(nx,ny,nz);nd.data[p]=((nx/l)*.5+.5)*255;nd.data[p+1]=((ny/l)*.5+.5)*255;nd.data[p+2]=((nz/l)*.5+.5)*255;nd.data[p+3]=255;
+ }
+ cc.putImageData(cd,0,0);rc.putImageData(rd,0,0);nc.putImageData(nd,0,0);
+ // Micro-riscos finos, discretos e repetíveis; não dependem de assets externos.
+ for(let i=0;i<95;i++){
+  const x=rand()*size,y=rand()*size,len=3+rand()*19,alpha=.025+rand()*.055;
+  cc.strokeStyle='rgba(25,29,32,'+alpha+')';cc.lineWidth=.35+rand()*.45;cc.beginPath();cc.moveTo(x,y);cc.lineTo(x+len,y+(rand()-.5)*2);cc.stroke();
+  rc.strokeStyle='rgba(255,255,255,'+(alpha*.8)+')';rc.lineWidth=.5;rc.beginPath();rc.moveTo(x,y);rc.lineTo(x+len,y);rc.stroke();
+ }
  const tex=c=>{const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(4,renderer&&renderer.capabilities?renderer.capabilities.getMaxAnisotropy():2);t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;return t;};
- PBR={color:tex(color),roughness:tex(rough),normal:tex(normal)};return PBR;}
+ PBR={color:tex(color),roughness:tex(rough),normal:tex(normal)};return PBR;
+}
 function matM(c){const mc=S.style==='mc',real=S.style==='real',k='M'+c+(mc?'m':real?'r':'c');if(mats[k])return mats[k];if(real){const tx=pbrMaps();return mats[k]=new THREE.MeshStandardMaterial({color:clay(c),map:tx.color,roughnessMap:tx.roughness,normalMap:tx.normal,normalScale:new THREE.Vector2(.32,.32),metalness:.12,roughness:.82,vertexColors:true});}return mats[k]=new THREE.MeshLambertMaterial({color:clay(c),map:mc?mcTex():clayTex(),vertexColors:true});}
 function makeSky(sky,ground){const c=new THREE.Color(sky),lum=c.r*.3+c.g*.59+c.b*.11;
  if(!skyMesh){skyMesh=new THREE.Mesh(new THREE.SphereGeometry(40,24,12),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,
