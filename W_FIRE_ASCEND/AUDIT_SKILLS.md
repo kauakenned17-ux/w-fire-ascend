@@ -100,7 +100,7 @@ Estas especialidades devem ser aplicadas em toda alteração do projeto. São ch
 
 ## Atualização 2026-12-24 — integração do personagem Soldier rigado
 
-- Copiado `soldier_nx77rt.glb` para `assets/models/soldier_nx77rt.glb`, dentro da raiz publicada pelo Pages; o arquivo original na raiz do repositório foi mantido temporariamente até a validação final.
+- Copiado `soldier_nx77rt.glb` para `assets/models/soldier_nx77rt.glb`, dentro da raiz publicada pelo Pages; a cópia foi conferida pelo mesmo SHA do blob e o arquivo temporário da raiz do repositório foi removido.
 - GLB validado estruturalmente: glTF 2.0, 1.483.784 bytes, 48 nós, 20 meshes, 1 skin com 25 juntas Mixamo, 1 material, 2 imagens incorporadas e 37 clips de animação.
 - Frontend agora carrega o modelo via GLTFLoader + SkeletonUtils, instancia clones independentes do esqueleto, mantém fallback procedural em caso de falha e seleciona clips carry/idle, jog, sprint, crouch e crouch_walk conforme estado de movimento.
 - Arma continua usando o sistema atual de armas e é anexada ao osso da mão direita; hitbox, colisão e movimentação continuam no sistema de jogo existente.
