@@ -34,9 +34,50 @@ async function authBody(request){
  const raw=await request.text();if(raw.length>60000)throw new Error("Dados muito grandes.");
  try{return JSON.parse(raw||"{}");}catch{return null;}
 }
+async function authRateLimit(request,db,route,max=8,windowMs=900000){
+ const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+ const key="rate:"+route+":"+await shaHex(ip);
+ const now=Date.now(),resetValue=now+":1";
+ const row=await db.prepare("INSERT INTO auth_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=CASE WHEN CAST(substr(auth_meta.value,1,instr(auth_meta.value,':')-1) AS INTEGER)<? THEN ? ELSE substr(auth_meta.value,1,instr(auth_meta.value,':')-1)||':'||(CAST(substr(auth_meta.value,instr(auth_meta.value,':')+1) AS INTEGER)+1) END RETURNING value")
+  .bind(key,resetValue,now-windowMs,resetValue).first();
+ const count=Number(String(row?.value||"0:0").split(":")[1]||0);
+ return count<=max;
+}
+const CASE_SKINS=[
+ {id:"karambit_ember",weapon:"karambit",rarity:"common"},
+ {id:"pulse_icewire",weapon:"pulse",rarity:"common"},
+ {id:"hex_sandstorm",weapon:"hex",rarity:"common"},
+ {id:"zip_nightgrid",weapon:"zip",rarity:"common"},
+ {id:"breach_rustline",weapon:"breach",rarity:"common"},
+ {id:"wasp_venom",weapon:"wasp",rarity:"rare"},
+ {id:"bal9_crimson",weapon:"bal9",rarity:"rare"},
+ {id:"sting_blueprint",weapon:"sting",rarity:"rare"},
+ {id:"ar_forestops",weapon:"ar",rarity:"rare"},
+ {id:"scatter_copper",weapon:"scatter",rarity:"rare"},
+ {id:"dmr_void",weapon:"dmr",rarity:"epic"},
+ {id:"burst_solar",weapon:"burst",rarity:"epic"},
+ {id:"bolt_frostbite",weapon:"bolt",rarity:"epic"},
+ {id:"storm_dragon",weapon:"storm",rarity:"legendary"},
+ {id:"hawk_aurora",weapon:"hawk",rarity:"legendary"}
+];
+function secureRandomInt(max){
+ const range=0x100000000,limit=Math.floor(range/max)*max;
+ const b=new Uint32Array(1);let n;do{crypto.getRandomValues(b);n=b[0];}while(n>=limit);
+ return n%max;
+}
+function chooseCaseSkin(){
+ const roll=secureRandomInt(10000),rarity=roll<5500?"common":roll<8300?"rare":roll<9600?"epic":"legendary";
+ const pool=CASE_SKINS.filter(x=>x.rarity===rarity);
+ return pool[secureRandomInt(pool.length)];
+}
+
 async function handleAuth(request,env,url){
  const db=env.ACCOUNTS_DB;if(!db)return authJson({error:"Banco de contas indisponível."},503);
  const route=url.pathname,method=request.method;
+ if(["/auth/register","/auth/login","/auth/recover"].includes(route)&&method==="POST"){
+  const allowed=await authRateLimit(request,db,route);
+  if(!allowed)return authJson({error:"Muitas tentativas. Aguarde 15 minutos e tente novamente."},429);
+ }
  if(route==="/auth/register"&&method==="POST"){
   const b=await authBody(request);if(!b)return authJson({error:"Dados inválidos."},400);
   const username=String(b.username||"").trim().toLowerCase(),password=String(b.password||"");
@@ -45,7 +86,7 @@ async function handleAuth(request,env,url){
   const id=crypto.randomUUID(),salt=randomHex(16),recoverySalt=randomHex(16),recoveryCode=randomHex(16),now=Date.now();
   const [passwordHash,recoveryHash]=await Promise.all([derivePassword(password,salt),derivePassword(recoveryCode,recoverySalt)]);
   const defaultProfile={name:username,xp:0,coins:100,kills:0,deaths:0,assists:0,hs:0,matches:0,wins:0,rank:1000,loadout:{pri:"ar",sec:"pulse"},camo:"none",owned:{skin:[0],fx:[0],title:[0],icon:[0]},eq:{skin:0,fx:0,title:0,icon:0},daily:{day:"",k:0,w:0,h:0,done:[]},weekly:{wk:"",k:0,m:0,done:[]},tut:false};
-  const profile=b.profile&&typeof b.profile==="object"&&!Array.isArray(b.profile)?b.profile:defaultProfile;
+  const profile=defaultProfile;
   const profileJson=JSON.stringify(profile);if(profileJson.length>45000)return authJson({error:"Perfil excede o limite permitido."},413);
   try{await db.prepare("INSERT INTO users(id,username,password_salt,password_hash,recovery_salt,recovery_hash,role,profile_json,created_at) VALUES(?,?,?,?,?,?,'player',?,?)").bind(id,username,salt,passwordHash,recoverySalt,recoveryHash,profileJson,now).run();}
   catch(e){return authJson({error:"Esse nome de usuário já está em uso."},409);}
@@ -75,12 +116,39 @@ async function handleAuth(request,env,url){
   const user=await authUser(request,db);if(!user)return authJson({error:"Sessão inválida ou expirada."},401);
   return authJson({user:{id:user.id,username:user.username,role:user.role},profile:user.profile});
  }
+ if(route==="/auth/case/open"&&method==="POST"){
+  const user=await authUser(request,db);if(!user)return authJson({error:"Entre na sua conta para abrir caixas com inventário sincronizado."},401);
+  const skin=chooseCaseSkin();
+  for(let attempt=0;attempt<4;attempt++){
+   const row=await db.prepare("SELECT profile_json FROM users WHERE id=?").bind(user.id).first();
+   if(!row)return authJson({error:"Conta não encontrada."},404);
+   let profile={};try{profile=JSON.parse(row.profile_json||"{}");}catch(e){return authJson({error:"Perfil inválido no servidor."},500);}
+   const coins=Math.max(0,Math.floor(Number(profile.coins)||0));
+   if(coins<100)return authJson({error:"Você precisa de 100 W-COINS para abrir a caixa."},409);
+   if(!Array.isArray(profile.weaponSkins))profile.weaponSkins=[];
+   if(!profile.weaponSkinEquipped||typeof profile.weaponSkinEquipped!=="object")profile.weaponSkinEquipped={};
+   const duplicate=profile.weaponSkins.includes(skin.id);
+   profile.coins=coins-100+(duplicate?60:0);
+   if(!duplicate){profile.weaponSkins.push(skin.id);profile.weaponSkinEquipped[skin.weapon]=skin.id;}
+   delete profile.pendingWeaponCaseReward;
+   const updated=await db.prepare("UPDATE users SET profile_json=? WHERE id=? AND profile_json=?")
+    .bind(JSON.stringify(profile),user.id,row.profile_json).run();
+   if(updated.meta?.changes>0)return authJson({ok:true,skinId:skin.id,duplicate,refund:duplicate?60:0,profile});
+  }
+  return authJson({error:"Não foi possível concluir a abertura. Tente novamente."},409);
+ }
  if(route==="/auth/profile"&&method==="POST"){
   const user=await authUser(request,db);if(!user)return authJson({error:"Entre na sua conta novamente."},401);
   const b=await authBody(request);if(!b||!b.profile||typeof b.profile!=="object"||Array.isArray(b.profile))return authJson({error:"Perfil inválido."},400);
-  const profileJson=JSON.stringify(b.profile);if(profileJson.length>45000)return authJson({error:"Perfil excede o limite permitido."},413);
-  await db.prepare("UPDATE users SET profile_json=? WHERE id=?").bind(profileJson,user.id).run();
-  return authJson({ok:true});
+  const current=await db.prepare("SELECT profile_json FROM users WHERE id=?").bind(user.id).first();
+  let stored={};try{stored=JSON.parse(current?.profile_json||"{}");}catch(e){}
+  const incoming=b.profile;
+  // Campos econômicos, inventário de armas/skins e progressão são mantidos pelo servidor.
+  const protectedKeys=["coins","ascendCoins","weaponSkins","weaponSkinEquipped","pendingWeaponCaseReward","xp","rank","wins","matches","kills","deaths","assists","hs"];
+  for(const key of Object.keys(incoming))if(!protectedKeys.includes(key))stored[key]=incoming[key];
+  const profileJson=JSON.stringify(stored);if(profileJson.length>45000)return authJson({error:"Perfil excede o limite permitido."},413);
+  const updated=await db.prepare("UPDATE users SET profile_json=? WHERE id=?").bind(profileJson,user.id).run();
+  return authJson({ok:true,profile:stored});
  }
  if(route==="/auth/logout"&&method==="POST"){
   const user=await authUser(request,db);if(user)await db.prepare("DELETE FROM sessions WHERE token_hash=?").bind(user.tokenHash).run();
