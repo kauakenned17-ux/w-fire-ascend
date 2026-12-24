@@ -280,7 +280,7 @@ export class GameRoom extends DurableObject {
       p.reloadUntil=now+weapon[8]*1000;ws.serializeAttachment(p);
       return;
     }
-    if(d.type==="died"){ if(this.match&&!p.dead&&d.life===p.life){this.match.deaths[p.id]=(this.match.deaths[p.id]||0)+1;this.kill(p);ws.serializeAttachment(p);
+    if(d.type==="died"){ if(this.match&&!p.dead&&d.life===p.life){this.match.deaths=this.match.deaths||{};this.match.deaths[p.id]=(this.match.deaths[p.id]||0)+1;this.kill(p);ws.serializeAttachment(p);
         this.dropFlag(p);this.broadcast({type:"combat_event",shooterId:null,targetId:p.id,amount:0,head:false,killed:true,targetHp:0,targetLife:p.life},ws);await this.checkWinner();} return; }
     if(d.type==="nade")return this.onNade(ws,p,d);
     if(d.type==="boom")return this.onBoom(ws,p,d);
@@ -320,7 +320,7 @@ export class GameRoom extends DurableObject {
     const mode=Object.hasOwn(MODES,d.mode)?d.mode:"tdm", rules=MODES[mode];
     let map=Object.hasOwn(MAPS,d.map)?d.map:rules.map; if(rules.map==="br")map="br";
     const now=Date.now();
-    this.match={id:crypto.randomUUID(),mode,map,diff:safeText(d.diff,16,"medium"),startedAt:now,round:1,roundLimit:d.roundLimit===30?30:15,roundWins:[0,0],scores:[0,0],kills:{},headshots:{},deaths:{},taken:{},caps:[0,0],flags:rules.ctf?MAP_INFO[map].flags.map(h=>({home:h,pos:{...h},carrier:null,droppedAt:0})):null,lootPoints:makeLootPoints(map),zone:rules.br?newZone(MAP_INFO[map].size,rules.drop,now):null,
+    this.match={id:crypto.randomUUID(),mode,map,diff:safeText(d.diff,16,"medium"),startedAt:now,round:1,roundLimit:d.roundLimit===30?30:15,roundWins:[0,0],scores:[0,0],kills:{},headshots:{},assists:{},deaths:{},damageLog:{},taken:{},caps:[0,0],flags:rules.ctf?MAP_INFO[map].flags.map(h=>({home:h,pos:{...h},carrier:null,droppedAt:0})):null,lootPoints:makeLootPoints(map),zone:rules.br?newZone(MAP_INFO[map].size,rules.drop,now):null,
       phase:rules.rounds?"buy":"live",phaseUntil:rules.rounds?now+BUY_MS:now};
     const primary=["zip","bal9","sting","ar","dmr","burst","storm","breach","scatter","bolt","hawk"];
     const secondary=["pulse","hex","wasp"];
@@ -437,11 +437,21 @@ export class GameRoom extends DurableObject {
       if(target.helmet)headAmount*=.55;
       if(target.armor>0&&bodyAmount>0){const a=Math.min(target.armor,bodyAmount*.35);target.armor-=a;bodyAmount-=a;}
     }
+    m.headshots=m.headshots||{};m.assists=m.assists||{};m.deaths=m.deaths||{};m.damageLog=m.damageLog||{};
     const isHead=headAmount>0&&bodyAmount===0;
-    let amount=Math.min(MAX_HP,Math.round(bodyAmount+headAmount));target.hp=Math.max(0,target.hp-amount);const killed=target.hp<=0;
+    let amount=Math.min(MAX_HP,Math.round(bodyAmount+headAmount));
+    const previousHp=target.hp;target.hp=Math.max(0,target.hp-amount);const dealt=previousHp-target.hp,killed=target.hp<=0;
     if(shooter&&mixed.head>0)m.headshots[shooter.id]=(m.headshots[shooter.id]||0)+1;
+    if(shooter&&dealt>0){
+      const now=Date.now(),logs=(m.damageLog[target.id]||[]).filter(x=>now-x.at<12000);
+      const contribution=logs.find(x=>x.id===shooter.id);
+      if(contribution){contribution.damage+=dealt;contribution.at=now;}else logs.push({id:shooter.id,damage:dealt,at:now});
+      m.damageLog[target.id]=logs;
+    }
     if(killed){
       m.deaths[target.id]=(m.deaths[target.id]||0)+1;
+      for(const x of m.damageLog[target.id]||[])if(shooter&&x.id!==shooter.id&&x.damage>=25)m.assists[x.id]=(m.assists[x.id]||0)+1;
+      delete m.damageLog[target.id];
       this.dropFlag(target);this.kill(target);
       if(shooter){m.scores[shooter.team]++;m.kills[shooter.id]=(m.kills[shooter.id]||0)+1;}
     }
@@ -537,15 +547,16 @@ export class GameRoom extends DurableObject {
         let profile={};try{profile=JSON.parse(row.profile_json||"{}");}catch(e){break;}
         const history=Array.isArray(profile.serverMatchRewards)?profile.serverMatchRewards:[];
         if(history.includes(m.id)){this.send(ws,{type:"account_reward",profile});break;}
-        const kills=Math.max(0,m.kills[p.id]||0),headshots=Math.max(0,m.headshots[p.id]||0),deaths=Math.max(0,m.deaths[p.id]||0);
-        const won=winnerId===p.id||(winner!==-1&&winner===p.team);
-        const xp=kills*10+headshots*3+20+(won?60:0);
+        const kills=Math.max(0,m.kills?.[p.id]||0),headshots=Math.max(0,m.headshots?.[p.id]||0),assists=Math.max(0,m.assists?.[p.id]||0),deaths=Math.max(0,m.deaths?.[p.id]||0);
+        const rules=MODES[m.mode],won=rules.t==="ffa"?winnerId===p.id:(winner!==-1&&winner===p.team);
+        const xp=kills*10+assists*5+headshots*3+20+(won?60:0);
         const coins=kills*3+10+(won?50:0);
         profile.xp=Math.max(0,Math.floor(Number(profile.xp)||0))+xp;
         profile.coins=Math.max(0,Math.floor(Number(profile.coins)||0))+coins;
         profile.kills=Math.max(0,Math.floor(Number(profile.kills)||0))+kills;
         profile.deaths=Math.max(0,Math.floor(Number(profile.deaths)||0))+deaths;
         profile.hs=Math.max(0,Math.floor(Number(profile.hs)||0))+headshots;
+        profile.assists=Math.max(0,Math.floor(Number(profile.assists)||0))+assists;
         profile.matches=Math.max(0,Math.floor(Number(profile.matches)||0))+1;
         if(won)profile.wins=Math.max(0,Math.floor(Number(profile.wins)||0))+1;
         profile.serverMatchRewards=[...history,m.id].slice(-50);
@@ -575,7 +586,7 @@ export class GameRoom extends DurableObject {
       const a=sum(0),b=sum(1);return this.endRound(a[0]!==b[0]?(a[0]>b[0]?0:1):(a[1]===b[1]?-1:(a[1]>b[1]?0:1)));
     }
     m.round++;m.phase="buy";m.phaseUntil=Date.now()+BUY_MS;const lives={};
-    for(const {ws,p:q} of this.entries()){const life=q.life+1;Object.assign(q,freshState(),{life,money:q.money||0,ownedWeapons:q.ownedWeapons||["pulse"],currentWeapon:q.currentWeapon||"pulse"});lives[q.id]=life;ws.serializeAttachment(q);}
+    for(const {ws,p:q} of this.entries()){const life=q.life+1;Object.assign(q,freshState(),{life,money:q.money||0,ownedWeapons:q.ownedWeapons||["pulse"],currentWeapon:q.currentWeapon||"pulse",ammo:Object.fromEntries((q.ownedWeapons||["pulse"]).filter(id=>WEAPONS[id]).map(id=>[id,{mag:WEAPONS[id][6],res:WEAPONS[id][7]}]))});lives[q.id]=life;ws.serializeAttachment(q);}
     await this.save();await this.ctx.storage.setAlarm(m.phaseUntil+ROUND_MS);
     this.broadcast({type:"round_start",round:m.round,roundWins:m.roundWins,lives,players:this.publicPlayers()});
   }
