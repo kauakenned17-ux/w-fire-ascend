@@ -554,6 +554,31 @@ const saveS=()=>sv('s',S),saveP=()=>{
  if(authRole==='guest'||!authToken)return;
  clearTimeout(authSaveTimer);authSaveTimer=setTimeout(()=>{fetch(AUTH_API+'/auth/profile',{method:'POST',headers:authHeaders(),body:JSON.stringify({profile:P})}).catch(()=>{});},350);
 };
+
+async function buyCosmeticOnline(category,index){
+ try{
+  const result=await authCall('/auth/shop/buy',{category,index});
+  if(result.profile){authSetProfile(result.profile);saveP();renderNav();page('shop');}
+ }catch(e){msg(e.message||'Não foi possível comprar o item.',3);}
+}
+async function equipCosmeticOnline(category,index){
+ try{
+  const result=await authCall('/auth/shop/equip',{category,index});
+  if(result.profile){authSetProfile(result.profile);saveP();renderNav();page('custom');}
+ }catch(e){msg(e.message||'Não foi possível equipar o item.',3);}
+}
+async function equipWeaponSkin(skinId){
+ const skin=SKIN_BY_ID[skinId];if(!skin||!P.weaponSkins.includes(skin.id))return;
+ if(authToken){
+  try{const result=await authCall('/auth/case/equip',{skinId});if(result.profile)authSetProfile(result.profile);}
+  catch(e){msg(e.message||'Não foi possível equipar a skin.',3);return;}
+ }else{
+  P.weaponSkinEquipped[skin.weapon]=skin.id;saveP();
+ }
+ if(me&&me.inv?.[me.slot]?.id===skin.weapon)buildVM();
+ page('custom');
+}
+
 const admOn=()=>{const a=S.adm;return a.god||a.ammo||a.norecoil||a.perfect||a.autofire||a.esp||a.dmg>1||a.rate>1||a.speed>1||a.jump>1;};
 
 /* ================= DATA ================= */
@@ -2024,8 +2049,8 @@ $('#page').addEventListener('input',ev=>{if(ev.target.id==='roomSearch')refreshR
 $('#page').addEventListener('click',ev=>{const t=ev.target.closest('[data-roomjoin],[data-mode],[data-map],[data-diff],[data-eq],[data-wear],[data-buy],[data-skin-equip],[data-gp],[data-fps],[data-fs],[data-kl],[data-rm],[data-hud],[data-admact],[data-st],[data-pv],[data-camo],[data-insp],#go,#gotr,#back,#rst,#reset,#roomcreate,#roomcreateconfirm,#roomcreatecancel,#roomrefresh,#roomjoin,#roomleave,#roomcopy,#roomstart,#exportProfile,#importProfile,#authOpen,#claimOwner,#authLogout,#openWeaponCase,#caseCollection');if(!t)return;initAudio();sfx.click();const d=t.dataset;
  if(t.id==='authOpen'){authGateShow('welcome');$('#accountGate').hidden=false;}else if(t.id==='claimOwner'){authClaimOwner();}else if(t.id==='authLogout'){authLogout();}else if(t.id==='exportProfile'){exportProfileBackup();}else if(t.id==='importProfile'){const f=$('#profileBackupFile');if(f)f.click();}else if(t.id==='roomcreate'){openRoomCreate();}else if(t.id==='roomcreateconfirm'){createOnlineRoom();}else if(t.id==='roomcreatecancel'){const p=$('#roomCreatePanel');if(p)p.hidden=true;}else if(t.id==='roomrefresh'){refreshRoomList();}else if(t.dataset.roomjoin){joinListedRoom(t.dataset.roomjoin);}else if(t.id==='roomjoin'){joinOnlineRoom();}else if(t.id==='roomleave'){leaveOnlineRoom();}else if(t.id==='roomcopy'){copyRoomCode();}else if(t.id==='roomstart'){if(!multiSocket||multiSocket.readyState!==WebSocket.OPEN){netStatus('CONECTE-SE À SALA','Crie ou entre em uma sala antes de iniciar.');}else{if(multiSocket.readyState===WebSocket.OPEN){multiSocket.send(JSON.stringify({type:'start_match',mode:sel.mode,map:sel.map,diff:sel.diff,loadout:[P.loadout.pri,P.loadout.sec],roundLimit:sel.roundLimit===30?30:15}));netStatus('INICIANDO PARTIDA...','Aguardando confirmação do líder da sala.');}else matchmake(sel.mode,sel.map,sel.diff);}}else if(d.mode){sel.mode=d.mode;page('play');}else if(d.map){sel.map=d.map;page('play');}else if(d.diff){sel.diff=d.diff;page('play');}
  else if(d.eq){const[s,i]=d.eq.split(':');P.loadout[s]=i;saveP();page('arsenal');}
- else if(d.wear){const[k,i]=d.wear.split(':');P.eq[k]=+i;saveP();page('custom');}
- else if(t.id==='openWeaponCase'){openWeaponCase();}else if(t.id==='caseCollection'){page('custom');}else if(d.skinEquip){const skin=SKIN_BY_ID[d.skinEquip];if(skin&&P.weaponSkins.includes(skin.id)){P.weaponSkinEquipped[skin.weapon]=skin.id;saveP();if(me&&me.inv?.[me.slot]?.id===skin.weapon)buildVM();page('custom');}}else if(d.buy){const[k,i]=d.buy.split(':');const it=CAT[k][+i];if(P.coins>=it.p){P.coins-=it.p;P.owned[k].push(+i);P.eq[k]=+i;saveP();page('shop');}else{t.querySelector('small').textContent='Moedas insuficientes';}}
+ else if(d.wear){const[k,i]=d.wear.split(':');if(authToken)equipCosmeticOnline(k,+i);else{P.eq[k]=+i;saveP();page('custom');}}
+ else if(t.id==='openWeaponCase'){openWeaponCase();}else if(t.id==='caseCollection'){page('custom');}else if(d.skinEquip){equipWeaponSkin(d.skinEquip);}else if(d.buy){const[k,i]=d.buy.split(':');const it=CAT[k]?.[+i];if(!it){msg('Item inválido.',2);}else if(authToken){buyCosmeticOnline(k,+i);}else if(P.coins>=it.p){P.coins-=it.p;if(!P.owned[k].includes(+i))P.owned[k].push(+i);P.eq[k]=+i;saveP();page('shop');}else{t.querySelector('small').textContent='Moedas insuficientes';}}
  else if(d.gp){const g=d.gp;if(g==='pc')Object.assign(S,{quality:'low',resScale:.8,shadows:false,aa:false,renderDist:120,fps:60,motion:false,fx:false,flashLight:false});else if(g==='mob')Object.assign(S,{quality:'low',resScale:.6,shadows:false,aa:false,renderDist:90,fps:30,motion:false,fx:false,flashLight:false,clouds:false});else if(g==='med')Object.assign(S,{quality:'medium',resScale:1,shadows:true,aa:true,renderDist:200,fps:60,fx:true,flashLight:true,clouds:true});else if(g==='high')Object.assign(S,{quality:'high',resScale:1,shadows:true,aa:true,renderDist:280,fps:60,fx:true,flashLight:true,clouds:true});else Object.assign(S,{quality:'ultra',resScale:1.08,shadows:true,aa:true,renderDist:320,fps:120,fx:true,flashLight:true,clouds:true});applySettings();page('settings',ingame);}
  else if(d.hud){const base={hudScale:1,hudOpacity:1,hudSwap:false,hudCompact:false,minimap:true,killfeed:true,showTimer:true,showUtil:true,showObj:true,mmSize:1};Object.assign(S,base,d.hud==='compact'?{hudScale:.85,hudCompact:true,mmSize:.8,hudOpacity:.9}:d.hud==='min'?{hudScale:.85,hudCompact:true,minimap:false,killfeed:false,showUtil:false,showObj:false,hudOpacity:.8}:{});applySettings();page('settings',ingame);}
  else if(d.admact){admAct(d.admact);}else if(d.st){setTab=d.st;page('settings',ingame);}else if(d.pv){pvId=d.pv;page('arsenal');}else if(d.camo){P.camo=d.camo;saveP();page('arsenal');}else if(d.insp){pvInsp=2.6;}
