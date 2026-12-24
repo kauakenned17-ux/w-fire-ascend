@@ -209,7 +209,7 @@ export class GameRoom extends DurableObject {
     p.money=(p.money||0)-cost;
     if(kind==="weapon"){p.ownedWeapons=Array.isArray(p.ownedWeapons)?p.ownedWeapons:["pulse"];p.ownedWeapons=[...p.ownedWeapons.filter(id=>id!==item),item].slice(-2);p.currentWeapon=item;p.w=item;}
     if(kind==="gear"){if(item==="vest")p.armor=100;else p.helmet=true;}
-    if(kind==="utility"){p.nades=Array.isArray(p.nades)?p.nades:[];p.nades.push(item);}
+    if(kind==="utility"){p.nades=Array.isArray(p.nades)?p.nades:[];p.nades.push(item);p.utils=p.utils&&typeof p.utils==="object"?p.utils:{frag:0,smoke:0,flash:0};p.utils[item]=(p.utils[item]||0)+1;}
     ws.serializeAttachment(p);this.send(ws,{type:"buy_result",ok:true,money:p.money,weapon:kind==="weapon"?item:null,kind,item,armor:p.armor,helmet:p.helmet,nades:p.nades,message:"Compra confirmada."});
   }
   async startMatch(ws,p,d){
@@ -223,7 +223,21 @@ export class GameRoom extends DurableObject {
     const now=Date.now();
     this.match={id:crypto.randomUUID(),mode,map,diff:safeText(d.diff,16,"medium"),startedAt:now,round:1,roundLimit:d.roundLimit===30?30:15,roundWins:[0,0],scores:[0,0],kills:{},taken:{},caps:[0,0],flags:rules.ctf?MAP_INFO[map].flags.map(h=>({home:h,pos:{...h},carrier:null,droppedAt:0})):null,zone:rules.br?newZone(MAP_INFO[map].size,rules.drop,now):null,
       phase:rules.rounds?"buy":"live",phaseUntil:rules.rounds?now+BUY_MS:now};
-    for(const {ws:s,p:q} of this.entries()){Object.assign(q,freshState(),{money:4000,ownedWeapons:["pulse"],currentWeapon:"pulse"});s.serializeAttachment(q);}
+    const primary=["zip","bal9","sting","ar","dmr","burst","storm","breach","scatter","bolt","hawk"];
+    const secondary=["pulse","hex","wasp"];
+    const requested=Array.isArray(d.loadout)?d.loadout:[];
+    const selectedPrimary=requested.find(id=>primary.includes(id))||"ar";
+    const selectedSecondary=requested.find(id=>secondary.includes(id))||"pulse";
+    const selectedLoadout=rules.rounds?[]:[selectedPrimary,selectedSecondary];
+    for(const {ws:s,p:q} of this.entries()){
+      Object.assign(q,freshState(),{
+        money:4000,
+        ownedWeapons:selectedLoadout,
+        currentWeapon:selectedLoadout[0]||"karambit",
+        utils:rules.rounds?{frag:0,smoke:0,flash:0}:{frag:2,smoke:1,flash:1}
+      });
+      s.serializeAttachment(q);
+    }
     await this.save();
     await this.ctx.storage.setAlarm(rules.rounds?now+BUY_MS+ROUND_MS:now+rules.time*1000);
     this.broadcast({type:"match_started",match:this.match,players:this.publicPlayers()});
@@ -239,7 +253,9 @@ export class GameRoom extends DurableObject {
       p.dead=false;p.hp=MAX_HP;p.heals=0;p.armor=0;p.helmet=false;p.nades=[];p.thrown=0;p.position=null;
       this.broadcast({type:"respawn",playerId:p.id},ws);
     }
-    if(p.position){const elapsed=Math.max(.035,Math.min(2,(now-p.lastStateAt)/1000));if(Math.hypot(pos.x-p.position.x,pos.y-p.position.y,pos.z-p.position.z)>42*elapsed+1.8)return;}
+    const mapSize=MAP_INFO[this.match.map]?.size||100;
+    if(Math.abs(pos.x)>mapSize*.55||Math.abs(pos.z)>mapSize*.55||pos.y< -3||pos.y>40)return;
+    if(p.position){const elapsed=Math.max(.035,Math.min(2,(now-p.lastStateAt)/1000));if(Math.hypot(pos.x-p.position.x,pos.y-p.position.y,pos.z-p.position.z)>16*elapsed+.9)return;}
     p.lastStateAt=now;p.position=pos;p.h=Number(d.h)<1.4?1.05:1.7;p.w=Object.hasOwn(WEAPONS,d.w)?d.w:"karambit";
     p.rotation={y:finite(d.rotation?.y,0,-Math.PI*4,Math.PI*4),p:finite(d.rotation?.p,0,-1.6,1.6)};ws.serializeAttachment(p);
     this.broadcast({type:"state",playerId:p.id,team:p.team,position:pos,rotation:p.rotation,h:p.h,w:p.w,moving:!!d.moving},ws);
@@ -278,6 +294,9 @@ export class GameRoom extends DurableObject {
     if(!this.match||p.dead||!p.position||this.match.phase!=="live"||!["frag","smoke","flash"].includes(d.kind))return;
     const o=cleanPosition(d.p),v=cleanPosition(d.v);if(!o||!v||Math.hypot(v.x,v.y,v.z)>40)return;
     if(Math.hypot(o.x-p.position.x,o.y-p.position.y,o.z-p.position.z)>6||p.thrown>=6)return;
+    p.utils=p.utils&&typeof p.utils==="object"?p.utils:{frag:0,smoke:0,flash:0};
+    if((p.utils[d.kind]||0)<=0)return;
+    p.utils[d.kind]--;
     p.thrown++;if(d.kind==="frag")p.nades=[...p.nades,{at:Date.now(),o}].slice(-3);ws.serializeAttachment(p);
     this.broadcast({type:"nade",playerId:p.id,team:p.team,kind:d.kind,p:o,v},ws);
   }
@@ -299,21 +318,28 @@ export class GameRoom extends DurableObject {
   }
 
   async onLoot(ws,p,d){
-    const m=this.match,i=d.i;if(!m||p.dead||!Number.isInteger(i)||i<0||i>127)return;
+    const m=this.match,i=d.i;if(!m||p.dead||!p.position||!Number.isInteger(i)||i<0||i>127||typeof d.heal!=="boolean")return;
     const now=Date.now(),wait=MODES[m.mode].br?Infinity:19000;
     if(m.taken[i]!==undefined&&now-m.taken[i]<wait)return;
-    m.taken[i]=now;if(d.heal){p.hp=Math.min(MAX_HP,p.hp+100);ws.serializeAttachment(p);}
+    if(d.heal&&(p.heals||0)>=3)return;
+    m.taken[i]=now;
+    if(d.heal){p.heals=(p.heals||0)+1;p.hp=Math.min(MAX_HP,p.hp+100);ws.serializeAttachment(p);}
     await this.save();this.broadcast({type:"loot_taken",i},ws);
   }
 
   // aplica dano (tiro, faca, granada ou zona) e avisa todo mundo
   hurt(ws,target,shooter,raw,head,weapon){
-    const m=this.match;let amount=raw*.8;
-    if(MODES[m.mode].rounds&&weapon!=="zone"){if(head&&target.helmet)amount*=.55;else if(!head&&target.armor>0){const a=Math.min(target.armor,amount*.35);target.armor-=a;amount-=a;}}
-    amount=Math.min(MAX_HP,Math.round(amount));target.hp=Math.max(0,target.hp-amount);const killed=target.hp<=0;
+    const m=this.match,mixed=head&&typeof head==="object"?head:{body:head?0:raw,head:head?raw:0};
+    let bodyAmount=(mixed.body||0)*.8,headAmount=(mixed.head||0)*.8;
+    if(MODES[m.mode].rounds&&weapon!=="zone"){
+      if(target.helmet)headAmount*=.55;
+      if(target.armor>0&&bodyAmount>0){const a=Math.min(target.armor,bodyAmount*.35);target.armor-=a;bodyAmount-=a;}
+    }
+    const isHead=headAmount>0&&bodyAmount===0;
+    let amount=Math.min(MAX_HP,Math.round(bodyAmount+headAmount));target.hp=Math.max(0,target.hp-amount);const killed=target.hp<=0;
     if(killed){this.dropFlag(target);this.kill(target);if(shooter){m.scores[shooter.team]++;m.kills[shooter.id]=(m.kills[shooter.id]||0)+1;}}
     ws.serializeAttachment(target);
-    this.broadcast({type:"combat_event",shooterId:shooter?.id??null,targetId:target.id,amount,head,killed,targetHp:target.hp,targetLife:target.life,scores:m.scores,shooterKills:shooter?m.kills[shooter.id]||0:0,weapon,at:Date.now()});
+    this.broadcast({type:"combat_event",shooterId:shooter?.id??null,targetId:target.id,amount,head:isHead,killed,targetHp:target.hp,targetLife:target.life,scores:m.scores,shooterKills:shooter?m.kills[shooter.id]||0:0,weapon,at:Date.now()});
   }
 
   kill(q){q.hp=0;q.dead=true;q.life++;q.respawnAt=Date.now()+RESPAWN_MS;}
@@ -330,12 +356,16 @@ export class GameRoom extends DurableObject {
     const weapon=WEAPONS[d.weapon];if(!weapon||(d.weapon!=="karambit"&&!(p.ownedWeapons||[]).includes(d.weapon)))return;const [dmg,pellets,hs,rng,rpm,melee]=weapon;
     const now=Date.now();if(now-p.lastFireAt<Math.max(55,60000/rpm*.72))return;p.lastFireAt=now;ws.serializeAttachment(p);
     const dirs=Array.isArray(d.directions)?d.directions.slice(0,pellets):[];
+    if(!dirs.length)return;
+    const aim={x:-Math.sin(p.rotation?.y||0)*Math.cos(p.rotation?.p||0),y:Math.sin(p.rotation?.p||0),z:-Math.cos(p.rotation?.y||0)*Math.cos(p.rotation?.p||0)};
     const rules=MODES[this.match.mode], boxes=MAPS[this.match.map], reach=rng*1.4;
     const origin={x:p.position.x,y:p.position.y+p.h-.15,z:p.position.z};
     const targets=this.entries(ws).filter(({p:t})=>!t.dead&&t.position&&(rules.t==="ffa"||t.team!==p.team));
     const hits=new Map();
     for(const raw of dirs){
       const dir=normalize(raw);if(!dir)continue;
+      const aimDot=dir.x*aim.x+dir.y*aim.y+dir.z*aim.z;
+      if(aimDot<.90)continue;
       let near=reach,hit=null,head=false;
       for(const b of boxes){const t=rayBox(origin,dir,b);if(t>=0&&t<near)near=t;}   // paredes
       for(const e of targets){
@@ -345,10 +375,12 @@ export class GameRoom extends DurableObject {
       }
       if(!hit)continue;
       const falloff=melee?1:1-.45*Math.max(0,Math.min(1,(near-rng*.5)/(rng*.5)));
-      const acc=hits.get(hit)||{amount:0,head:false};acc.amount+=dmg*falloff*(head?hs:1);acc.head=acc.head||head;hits.set(hit,acc);
+      const acc=hits.get(hit)||{body:0,head:0};
+      if(head)acc.head+=dmg*falloff*hs;else acc.body+=dmg*falloff;
+      hits.set(hit,acc);
     }
     let anyKill=false;
-    for(const [{ws:s,p:target},h] of hits){this.hurt(s,target,p,h.amount,h.head,d.weapon);if(target.dead)anyKill=true;}
+    for(const [{ws:s,p:target},h] of hits){this.hurt(s,target,p,h.body+h.head,{body:h.body,head:h.head},d.weapon);if(target.dead)anyKill=true;}
     if(anyKill){await this.save();await this.checkWinner();}
   }
 
@@ -362,7 +394,8 @@ export class GameRoom extends DurableObject {
     if(rules.rounds){
       if(m.phase==="between")return;
       const a=[0,1].map(t=>alive.filter(q=>q.team===t).length);
-      if(!a[0]||!a[1])await this.endRound(a[0]?0:1);
+      if(!a[0]&&!a[1])await this.endRound(-1);
+      else if(!a[0]||!a[1])await this.endRound(a[0]?0:1);
       return;
     }
     if(rules.nores){if(alive.length<=1)await this.finish(alive[0]?.team??-1,alive[0]?.id);return;}
@@ -373,8 +406,8 @@ export class GameRoom extends DurableObject {
   }
 
   async endRound(winner){
-    const m=this.match;m.roundWins[winner]++;m.phase="between";
-    for(const {ws,p} of this.entries()){p.money=Math.min(16000,(p.money||0)+(p.team===winner?3250:1900));ws.serializeAttachment(p);}
+    const m=this.match;if(winner===0||winner===1)m.roundWins[winner]++;m.phase="between";
+    for(const {ws,p} of this.entries()){const reward=winner===-1?2400:(p.team===winner?3250:1900);p.money=Math.min(16000,(p.money||0)+reward);ws.serializeAttachment(p);}
     await this.save();this.broadcast({type:"round_end",winner,round:m.round,roundWins:m.roundWins,players:this.publicPlayers()});
     if(m.round>=m.roundLimit){const result=m.roundWins[0]===m.roundWins[1]?-1:(m.roundWins[0]>m.roundWins[1]?0:1);return this.finish(result);}
     await this.ctx.storage.setAlarm(Date.now()+BETWEEN_MS);
@@ -395,7 +428,7 @@ export class GameRoom extends DurableObject {
     }
     if(m.phase!=="between"){ // tempo do round esgotado: mais vivos, depois mais vida
       const sum=t=>list.filter(q=>q.team===t&&!q.dead).reduce((a,q)=>[a[0]+1,a[1]+q.hp],[0,0]);
-      const a=sum(0),b=sum(1);return this.endRound(a[0]!==b[0]?(a[0]>b[0]?0:1):(a[1]>=b[1]?0:1));
+      const a=sum(0),b=sum(1);return this.endRound(a[0]!==b[0]?(a[0]>b[0]?0:1):(a[1]===b[1]?-1:(a[1]>b[1]?0:1)));
     }
     m.round++;m.phase="buy";m.phaseUntil=Date.now()+BUY_MS;const lives={};
     for(const {ws,p:q} of this.entries()){const life=q.life+1;Object.assign(q,freshState(),{life,money:q.money||0,ownedWeapons:q.ownedWeapons||["pulse"],currentWeapon:q.currentWeapon||"pulse"});lives[q.id]=life;ws.serializeAttachment(q);}
@@ -417,7 +450,7 @@ export class GameRoom extends DurableObject {
 }
 function newZone(size,drop,now){return{start:now+500,wait:drop?25:55,r0:size*.75,c:{x:Math.random()*40-20,z:Math.random()*40-20},off:Array.from({length:12},()=>[Math.random()*2-1,Math.random()*2-1])}}
 function zoneAt(z,t){let cx=z.c.x,cz=z.c.z,r=z.r0,phase=0,left=t-z.wait;while(left>0&&phase<z.off.length){const to=Math.max(8,r*.58),nx=cx+z.off[phase][0]*to*.3,nz=cz+z.off[phase][1]*to*.3;if(left<20){const k=left/20;return{x:cx+(nx-cx)*k,z:cz+(nz-cz)*k,r:r+(to-r)*k,phase}}left-=20;cx=nx;cz=nz;r=to;phase++;left-=Math.max(12,24-phase*3);}return{x:cx,z:cz,r,phase}}
-function freshState(){return{lastStateAt:0,lastFireAt:0,zoneAt:0,armor:0,helmet:false,nades:[],thrown:0,w:'karambit',position:null,rotation:{y:0,p:0},h:1.7,hp:MAX_HP,dead:false,life:0,heals:0,respawnAt:0}}
+function freshState(){return{lastStateAt:0,lastFireAt:0,zoneAt:0,armor:0,helmet:false,nades:[],utils:{frag:0,smoke:0,flash:0},thrown:0,w:'karambit',position:null,rotation:{y:0,p:0},h:1.7,hp:MAX_HP,dead:false,life:0,heals:0,respawnAt:0}}
 function rayBox(o,d,b){let t0=0,t1=Infinity;const O=[o.x,o.y,o.z],D=[d.x,d.y,d.z];for(let i=0;i<3;i++){if(Math.abs(D[i])<1e-9){if(O[i]<b[i]||O[i]>b[i+3])return -1;continue;}let a=(b[i]-O[i])/D[i],c=(b[i+3]-O[i])/D[i];if(a>c){const s=a;a=c;c=s;}if(a>t0)t0=a;if(c<t1)t1=c;if(t0>t1)return -1;}return t0}
 function finite(v,f,min,max){const n=Number(v);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):f}
 function cleanPosition(v){if(!v||typeof v!=="object")return null;const x=Number(v.x),y=Number(v.y),z=Number(v.z);if(![x,y,z].every(Number.isFinite))return null;return{x:Math.max(-1000,Math.min(1000,x)),y:Math.max(-100,Math.min(300,y)),z:Math.max(-1000,Math.min(1000,z))}}
