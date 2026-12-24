@@ -892,8 +892,39 @@ function prepareWeaponGLB(src,id){const model=src.clone(true);
  model.updateMatrixWorld(true);const fitted=new THREE.Box3().setFromObject(model),fsize=fitted.getSize(V3()),fcenter=fitted.getCenter(V3());
  model.position.sub(fcenter);const target=(W[id]&&W[id].len)||.6;model.scale.multiplyScalar(target/Math.max(fsize.x,fsize.y,fsize.z,.0001));
  model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;if(o.material){o.material.needsUpdate=true;}}});return model;}
+function addPhysicalRedDot(model,id){
+ // A mira é um acessório 3D circular montado no trilho superior do modelo GLB.
+ if(id==='karambit'||!['ar','dmr','zip','storm'].includes(id))return;
+ model.updateMatrixWorld(true);
+ const box=new THREE.Box3().setFromObject(model),size=box.getSize(V3());
+ if(!Number.isFinite(size.x)||size.x<=0||size.y<=0||size.z<=0)return;
+ const r=clamp(size.x*.22,.012,.024),depth=r*1.55;
+ const z=box.min.z+size.z*.22,y=box.max.y+Math.max(size.y*.018,.004);
+ const optic=new THREE.Group();optic.name='physical-round-red-dot';
+ const black=new THREE.MeshStandardMaterial({color:0x171b21,metalness:.72,roughness:.34});
+ const edge=new THREE.MeshStandardMaterial({color:0x454c56,metalness:.78,roughness:.28});
+ const glass=new THREE.MeshBasicMaterial({color:0x8bdcff,transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false});
+ const red=new THREE.MeshBasicMaterial({color:0xff2525,toneMapped:false});
+ const base=new THREE.Mesh(new THREE.BoxGeometry(r*2.25,.009,depth*1.9),black);base.position.set(0,y,z);optic.add(base);
+ for(const side of[-1,1]){
+  const post=new THREE.Mesh(new THREE.BoxGeometry(r*.28,r*.82,depth*.42),edge);
+  post.position.set(side*r*.72,y+r*.43,z);optic.add(post);
+ }
+ const housing=new THREE.Mesh(new THREE.CylinderGeometry(r,r,depth,24,1,false),black);
+ housing.rotation.x=Math.PI/2;housing.position.set(0,y+r*1.02,z);optic.add(housing);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(r*.92,r*.13,8,28),edge);
+ ring.position.set(0,y+r*1.02,z+depth*.53);optic.add(ring);
+ const lens=new THREE.Mesh(new THREE.CircleGeometry(r*.78,28),glass);
+ lens.position.set(0,y+r*1.02,z+depth*.535);optic.add(lens);
+ const dot=new THREE.Mesh(new THREE.CircleGeometry(Math.max(r*.12,.0025),16),red);
+ dot.position.set(0,y+r*1.02,z+depth*.55);dot.renderOrder=1001;optic.add(dot);
+ const cap=new THREE.Mesh(new THREE.CylinderGeometry(r*.55,r*.55,.006,20),black);
+ cap.rotation.x=Math.PI/2;cap.position.set(0,y+r*1.02,z-depth*.53);optic.add(cap);
+ optic.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
+ model.add(optic);
+}
 function attachWeaponGLB(holder,id){const file=GLB_WEAPONS[id];if(!file||!window.THREE?.GLTFLoader)return;
- const apply=src=>{if(!holder)return;const flash=holder.userData.flash;while(holder.children.length)holder.remove(holder.children[0]);holder.add(prepareWeaponGLB(src,id));if(flash)holder.add(flash);holder.userData.flash=flash;holder.userData.glb=true;};
+ const apply=src=>{if(!holder)return;const flash=holder.userData.flash;while(holder.children.length)holder.remove(holder.children[0]);const model=prepareWeaponGLB(src,id);if(id!=='karambit')addPhysicalRedDot(model,id);holder.add(model);if(flash)holder.add(flash);holder.userData.flash=flash;holder.userData.glb=true;};
  if(GLB_CACHE[file]){apply(GLB_CACHE[file]);return;}(GLB_WAITERS[file]||(GLB_WAITERS[file]=[])).push(apply);
  if(!glbLoader)glbLoader=new THREE.GLTFLoader();glbLoader.load('./assets/models/'+file,g=>{GLB_CACHE[file]=g.scene;for(const fn of GLB_WAITERS[file]||[])fn(g.scene);delete GLB_WAITERS[file];},undefined,e=>console.warn('Falha ao carregar modelo 3D:',file,e));}
 function buildGun(id,col,hd){const g=buildGunProcedural(id,col,hd);attachWeaponGLB(g,id);return g;}
