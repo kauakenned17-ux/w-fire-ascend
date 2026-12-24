@@ -704,6 +704,9 @@ const GLB_CACHE={},GLB_WAITERS={};let glbLoader=null;
 function prepareWeaponGLB(src,id){const model=src.clone(true);const box=new THREE.Box3().setFromObject(model),size=box.getSize(V3()),center=box.getCenter(V3());
  let axis='z',max=size.z;if(size.x>max){axis='x';max=size.x;}if(size.y>max){axis='y';max=size.y;}
  if(axis==='x')model.rotation.y+=Math.PI/2;else if(axis==='y')model.rotation.x-=Math.PI/2;
+ // Os modelos GLB enviados estão com o eixo longitudinal apontando para trás no jogo (forward = -Z).
+ // Depois de alinhar o maior eixo ao comprimento, inverte a direção em 180° no eixo vertical.
+ model.rotation.y+=Math.PI;
  model.updateMatrixWorld(true);const fitted=new THREE.Box3().setFromObject(model),fsize=fitted.getSize(V3()),fcenter=fitted.getCenter(V3());
  model.position.sub(fcenter);const target=(W[id]&&W[id].len)||.6;model.scale.multiplyScalar(target/Math.max(fsize.x,fsize.y,fsize.z,.0001));
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.needsUpdate=true;}}});return model;}
