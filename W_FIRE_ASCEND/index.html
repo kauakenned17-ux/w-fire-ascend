@@ -270,6 +270,54 @@ select,input[type=text],input[type=color]{border-radius:8px;background:var(--p2)
 <button id="soundbtn" type="button" aria-label="Ativar ou silenciar o som" title="Silenciar som">SOM: ON</button>
 <div id="load" class="ov" hidden=""><h1>BUSCANDO PARTIDA</h1><p id="loadt">Matchmaking local com bots...</p></div>
 
+<style id="account-gate-style">
+#accountGate{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(ellipse at 50% 25%,#172b45f5,#050914f8 70%);color:#fff;font-family:Arial,sans-serif}
+#accountGate[hidden]{display:none!important}
+#accountGate .auth-card{width:min(440px,100%);padding:26px;border:1px solid #ffffff25;border-radius:18px;background:#0b1423f5;box-shadow:0 24px 80px #000b}
+#accountGate h1{font-size:28px;letter-spacing:2px;margin:0 0 8px}#accountGate h1 span{color:#ff4059}
+#accountGate p{color:#aebbd0;line-height:1.5;font-size:13px}
+#accountGate label{display:block;margin:13px 0 6px;color:#cbd5e1;font-size:12px;font-weight:700}
+#accountGate input{width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid #33445e;background:#080f1b;color:#fff;font-size:15px}
+#accountGate .auth-actions{display:grid;gap:9px;margin-top:16px}
+#accountGate button{width:100%;padding:12px;border:0;border-radius:8px;background:#ff4059;color:#fff;font-weight:800;cursor:pointer}
+#accountGate button.secondary{background:#1b2a40;border:1px solid #ffffff20}
+#accountGate button:disabled{opacity:.55;cursor:wait}
+#accountGate .auth-code{font:700 13px monospace;word-break:break-all;padding:12px;background:#050a12;border:1px dashed #ffbd4a;border-radius:8px;color:#ffcf70}
+#accountGate .auth-error{color:#ff8493;min-height:18px}
+</style>
+<div id="accountGate">
+ <div class="auth-card">
+  <div id="authWelcome">
+   <h1>W <span>FIRE</span> ASCEND</h1>
+   <p>Entre na sua conta para salvar seu progresso ou jogue como visitante, sem cadastro.</p>
+   <div class="auth-actions">
+    <button id="authGoLogin">ENTRAR COM CONTA</button>
+    <button id="authGoRegister" class="secondary">CRIAR CONTA</button>
+    <button id="authGuest" class="secondary">JOGAR COMO VISITANTE</button>
+   </div>
+  </div>
+  <div id="authForm" hidden>
+   <h1 id="authTitle">ENTRAR</h1>
+   <p id="authHelp">Use seu nome de usuário e senha.</p>
+   <label for="authUsername">Nome de usuário</label><input id="authUsername" maxlength="20" autocomplete="username" placeholder="Seu usuário">
+   <label for="authPassword">Senha</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Mínimo de 8 caracteres">
+   <div id="authRecoveryFields" hidden><label for="authRecoveryCode">Código de recuperação</label><input id="authRecoveryCode" autocomplete="off" placeholder="Código salvo ao criar a conta"></div>
+   <div class="auth-actions">
+    <button id="authSubmit">ENTRAR</button>
+    <button id="authForgot" class="secondary">ESQUECI A SENHA</button>
+    <button id="authBack" class="secondary">VOLTAR</button>
+   </div>
+   <p id="authMessage" class="auth-error"></p>
+  </div>
+  <div id="authRecoveryNotice" hidden>
+   <h1>CONTA CRIADA!</h1>
+   <p>Guarde este código de recuperação em um lugar seguro. Ele é a única forma de redefinir sua senha se você esquecê-la.</p>
+   <div id="authRecoveryDisplay" class="auth-code"></div>
+   <div class="auth-actions"><button id="authContinue">GUARDEI O CÓDIGO — CONTINUAR</button></div>
+  </div>
+ </div>
+</div>
+
 <script src="./W Fire FPS_files/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
@@ -280,6 +328,91 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),
 const TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 
 /* ================= SAVE ================= */
+const AUTH_API='https://w-fire-multiplayer.kauakenned2k26.workers.dev';
+let authToken=localStorage.getItem('wfire_auth_token')||'',authUser=null,authRole='checking',authMode='welcome',authSaveTimer=null;
+const isOwner=()=>authRole==='owner';
+const authClone=o=>JSON.parse(JSON.stringify(o));
+const authHeaders=()=>({'Content-Type':'application/json',...(authToken?{Authorization:'Bearer '+authToken}:{})});
+async function authCall(path,body,method='POST'){
+ const r=await fetch(AUTH_API+path,{method,headers:authHeaders(),...(body?{body:JSON.stringify(body)}:{})});
+ let d={};try{d=await r.json();}catch(e){}
+ if(!r.ok)throw new Error(d.error||'Não foi possível concluir. Tente novamente.');
+ return d;
+}
+function authSetProfile(profile){
+ P=Object.assign(authClone(defP),profile||{});
+ P.loadout=Object.assign({},defP.loadout,P.loadout||{});
+ P.owned=Object.assign({},defP.owned,P.owned||{});
+ P.eq=Object.assign({},defP.eq,P.eq||{});
+ P.daily=Object.assign({},defP.daily,P.daily||{});
+ P.weekly=Object.assign({},defP.weekly,P.weekly||{});
+}
+function authGateShow(mode){
+ authMode=mode;
+ const welcome=$('#authWelcome'),form=$('#authForm'),notice=$('#authRecoveryNotice');
+ if(welcome)welcome.hidden=mode!=='welcome';
+ if(form)form.hidden=mode==='welcome'||mode==='recoveryNotice';
+ if(notice)notice.hidden=mode!=='recoveryNotice';
+ if(mode==='login'||mode==='register'||mode==='recover'){
+  $('#authTitle').textContent=mode==='login'?'ENTRAR NA CONTA':mode==='register'?'CRIAR CONTA':'RECUPERAR SENHA';
+  $('#authHelp').textContent=mode==='login'?'Entre para continuar seu progresso salvo.':mode==='register'?'Escolha um nome de usuário e uma senha.':'Informe seu usuário, código de recuperação e uma nova senha.';
+  $('#authSubmit').textContent=mode==='login'?'ENTRAR':mode==='register'?'CRIAR CONTA':'REDEFINIR SENHA';
+  $('#authPassword').placeholder=mode==='recover'?'Nova senha (mínimo 8 caracteres)':'Mínimo de 8 caracteres';
+  $('#authRecoveryFields').hidden=mode!=='recover';
+  $('#authForgot').hidden=mode!=='login';
+  $('#authPassword').autocomplete=mode==='login'?'current-password':'new-password';
+  $('#authMessage').textContent='';
+ }
+}
+function authGuest(){
+ authToken='';authUser=null;authRole='guest';authSetProfile(defP);
+ $('#accountGate').hidden=true;page('play');renderNav();
+}
+function authFinishSession(data){
+ authToken=data.token;localStorage.setItem('wfire_auth_token',authToken);
+ authUser=data.user;authRole=data.user?.role||'player';authSetProfile(data.profile);
+}
+async function authSubmit(){
+ const username=$('#authUsername').value.trim(),password=$('#authPassword').value;
+ const msg=$('#authMessage');msg.textContent='Aguarde...';
+ $('#authSubmit').disabled=true;
+ try{
+  let data;
+  if(authMode==='register')data=await authCall('/auth/register',{username,password,profile:P});
+  else if(authMode==='recover')data=await authCall('/auth/recover',{username,recoveryCode:$('#authRecoveryCode').value,newPassword:password});
+  else data=await authCall('/auth/login',{username,password});
+  authFinishSession(data);
+  if(authMode==='register'){
+   $('#authRecoveryDisplay').textContent=data.recoveryCode||'';
+   authGateShow('recoveryNotice');
+  }else{
+   $('#accountGate').hidden=true;page('play');renderNav();
+  }
+ }catch(e){msg.textContent=e.message;}
+ finally{$('#authSubmit').disabled=false;}
+}
+async function authInit(){
+ if(!authToken){authRole='guest';authSetProfile(defP);authGateShow('welcome');return;}
+ try{
+  const data=await authCall('/auth/me',null,'GET');
+  authUser=data.user;authRole=data.user.role||'player';authSetProfile(data.profile);
+  $('#accountGate').hidden=true;page('play');renderNav();
+ }catch(e){
+  authToken='';localStorage.removeItem('wfire_auth_token');authUser=null;authRole='guest';authSetProfile(defP);authGateShow('welcome');
+ }
+}
+async function authClaimOwner(){
+ const input=$('#ownerClaimCode'),button=$('#claimOwner');if(!input||!button)return;
+ button.disabled=true;
+ try{await authCall('/auth/claim-owner',{code:input.value});authRole='owner';authUser={...authUser,role:'owner'};page('profile');renderNav();alert('Painel ADM ativado nesta conta.');}
+ catch(e){alert(e.message);}
+ finally{button.disabled=false;}
+}
+async function authLogout(){
+ try{await authCall('/auth/logout',{});}catch(e){}
+ authToken='';localStorage.removeItem('wfire_auth_token');authUser=null;authRole='guest';authSetProfile(defP);page('play');renderNav();
+}
+
 const SK='wfire_v1_';
 const defS={sensX:1,sensY:1,sensAds:.75,sensSniper:.5,sensMult:1,sensTouch:1,sensPad:1,fov:90,quality:TOUCH?'low':'medium',resScale:TOUCH?.75:.85,fps:TOUCH?60:0,shadows:false,aa:false,renderDist:TOUCH?110:135,motion:false,
  toggleAds:false,toggleCrouch:false,autoSprint:false,stamina:true,touchScale:1,touchOpacity:.8,padDead:.15,
@@ -293,7 +426,13 @@ function ld(k,d){try{const v=JSON.parse(localStorage.getItem(SK+k));return v?Obj
 function sv(k,v){try{localStorage.setItem(SK+k,JSON.stringify(v));}catch(e){}}
 let S=ld('s',defS),P=ld('p',defP);
 S.keys=Object.assign({},defS.keys,S.keys);if(S.hudColor==='#ffb41f')S.hudColor='#ff334f';S.adm=Object.assign({},defS.adm,S.adm);
-const saveS=()=>sv('s',S),saveP=()=>sv('p',P);
+const saveS=()=>sv('s',S),saveP=()=>{
+ if(authRole==='checking'||authRole==='guest')return;
+ if(authToken){
+  try{localStorage.setItem(SK+'p',JSON.stringify(P));}catch(e){}
+  clearTimeout(authSaveTimer);authSaveTimer=setTimeout(()=>{fetch(AUTH_API+'/auth/profile',{method:'POST',headers:authHeaders(),body:JSON.stringify({profile:P})}).catch(()=>{});},350);
+ }
+};
 const admOn=()=>{const a=S.adm;return a.god||a.ammo||a.norecoil||a.perfect||a.autofire||a.esp||a.dmg>1||a.rate>1||a.speed>1||a.jump>1;};
 
 /* ================= DATA ================= */
@@ -1274,7 +1413,7 @@ function setPause(v){if(state!=='play')return;paused=v;pausedInput=v;const p=$('
   $('#pr').onclick=()=>setPause(false);$('#pa').onclick=admOpen;$('#ps').onclick=()=>{$('#menu').hidden=false;$('#pause').hidden=true;page('settings',true);};$('#pq').onclick=toMenu;}else{lockPtr();}}
 function selectWeaponSlot(e,index){if(!e||!Array.isArray(e.inv)||index<0||index>=e.inv.length||!e.inv[index]||e.slot===index)return;e.slot=index;e.reload=0;e.equipT=.35;e.burst=0;e.ads=false;inspT=0;if(e.isMe){sfx.swap();buildVM();}}
 addEventListener('keydown',ev=>{if(remap){ev.preventDefault();if(ev.code!=='Escape'){for(const k in S.keys)if(k!==remap&&S.keys[k]===ev.code)S.keys[k]=S.keys[remap];S.keys[remap]=ev.code;saveS();}remap=null;if(curPage==='settings')page('settings',ingame);return;}
- if(ev.code==='F2'&&state==='play'){ev.preventDefault();admOpen();return;}if(state!=='play'){return;}if(ev.code==='Escape'){if(!locked||paused)setPause(!paused);return;}if(paused)return;
+ if(ev.code==='F2'&&state==='play'&&isOwner()){ev.preventDefault();admOpen();return;}if(state!=='play'){return;}if(ev.code==='Escape'){if(!locked||paused)setPause(!paused);return;}if(paused)return;
  if(/^(Digit|Numpad)[123]$/.test(ev.code)){ev.preventDefault();selectWeaponSlot(me,Number(ev.code.slice(-1))-1);return;}
  const a=kmap()[ev.code];if(ev.code==='Tab'||a==='score'){ev.preventDefault();sbShow(true);return;}if(!a)return;ev.preventDefault();
  if(a==='fwd')inp.f=1;else if(a==='back')inp.b=1;else if(a==='left')inp.l=1;else if(a==='right')inp.r=1;else if(a==='jump'){inp.jump=true;}
@@ -1369,12 +1508,12 @@ function airBot(e,dt){const a=e.air;e.protect=1;
 /* ================= ADM / ANIMAÇÃO ================= */
 const ADM=[['god','Vida infinita'],['ammo','Munição infinita, sem recarregar'],['norecoil','Sem recuo e sem espalhamento'],['perfect','Mira perfeita: nunca erra o tiro'],['head','Mira perfeita sempre na cabeça'],['autofire','Tiro automático em todas as armas'],['esp','Ver inimigos através das paredes']];
 const ADMR=[['assist','Alcance da mira perfeita (graus)',5,90,1],['dmg','Multiplicador de dano',1,10,.5],['rate','Cadência de tiro',1,4,.25],['speed','Velocidade de movimento',1,2.5,.1],['jump','Altura do pulo',1,2.5,.1]];
-function renderAdm(){let h='<h2>PAINEL ADM</h2><p class="sub">Só afeta o seu personagem, nas partidas contra bots. Com qualquer função ligada, a partida não conta pontos de ranking. Atalho dentro do jogo: F2.</p><h3>Funções</h3>';
+function renderAdm(){if(!isOwner())return '<h2>ACESSO RESTRITO</h2>';let h='<h2>PAINEL ADM</h2><p class="sub">Só afeta o seu personagem, nas partidas contra bots. Com qualquer função ligada, a partida não conta pontos de ranking. Atalho dentro do jogo: F2.</p><h3>Funções</h3>';
  h+=ADM.map(([k,t])=>`<div class="set"><label for="a_${k}">${t}</label><span></span><input type="checkbox" id="a_${k}" data-a="${k}" ${S.adm[k]?'checked':''}></div>`).join('');
  h+='<h3>Ajustes</h3>'+ADMR.map(([k,t,a,b,c])=>`<div class="set"><label for="a_${k}">${t}</label><input type="range" id="a_${k}" data-a="${k}" min="${a}" max="${b}" step="${c}" value="${S.adm[k]}"><output>${(+S.adm[k]).toFixed(c<1?1:0)}</output></div>`).join('');
  return h+'<h3>Ações rápidas</h3><div class="row"><button class="btn sm" data-admact="heal">CURAR E RECARREGAR</button><button class="btn sm bad" data-admact="killall">ELIMINAR TODOS OS BOTS</button><button class="btn sm sec" data-admact="reset">DESLIGAR TUDO</button></div>';}
-function admOpen(){if(state!=='play')return;if(!paused)setPause(true);$('#pause').hidden=true;$('#menu').hidden=false;page('adm',true);}
-function admAct(a){if(a==='reset'){S.adm=Object.assign({},defS.adm);saveS();page('adm',ingame);return;}
+function admOpen(){if(!isOwner()||state!=='play')return;if(!paused)setPause(true);$('#pause').hidden=true;$('#menu').hidden=false;page('adm',true);}
+function admAct(a){if(!isOwner())return;if(a==='reset'){S.adm=Object.assign({},defS.adm);saveS();page('adm',ingame);return;}
  if(state!=='play'||!me||!M)return;
  if(a==='heal'){me.hp=maxHp(me);me.heals=Math.max(me.heals,3);for(const it of me.inv){it.mag=W[it.id].mag;it.res=W[it.id].res;}me.reload=0;msg('Vida e munição cheias',1);}
  else if(a==='killall'){for(const e of[...ents]){if(e!==me&&!e.dead&&enemy(me,e)){e.protect=0;damage(e,99999,me,true,me.inv[me.slot].id);}}msg('Bots eliminados',1);}}
@@ -1418,8 +1557,8 @@ let curPage='play',ingame=false,sel={mode:'tdm',map:'auto',diff:'medium'};
 const NAV=[['play','JOGAR'],['arsenal','ARSENAL'],['custom','PERSONALIZAÇÃO'],['shop','LOJA'],['missions','MISSÕES'],['profile','PERFIL'],['friends','AMIGOS'],['settings','CONFIGURAÇÕES'],['adm','PAINEL ADM'],['tutorial','TUTORIAL']];
 const NAVG=[['PARTIDA',[['play','JOGAR']]],['EQUIPAMENTO',[['arsenal','ARSENAL'],['custom','PERSONALIZAÇÃO'],['shop','LOJA']]],['PROGRESSO',[['missions','MISSÕES'],['profile','PERFIL'],['friends','AMIGOS']]],['SISTEMA',[['settings','CONFIGURAÇÕES'],['adm','PAINEL ADM'],['tutorial','TUTORIAL']]]];
 function renderNav(){const lv=level(P.xp),pr=(P.xp-lvXp(lv))/(lvXp(lv+1)-lvXp(lv));
- $('#nav').innerHTML=`<div id="logo">W <span>FIRE</span> FPS<small>COMBATE RÁPIDO</small></div>`+NAVG.map(([g,its])=>`<div class="ng">${g}</div>`+its.map(([k,n])=>`<button data-p="${k}" class="${k===curPage?'on':''}">${n}</button>`).join('')).join('')+
- `<div id="prof"><b>${CAT.icon[P.eq.icon].n} ${P.name}</b><br>${CAT.title[P.eq.title].n} · Nível ${lv}<div class="bar"><i style="width:${pr*100}%"></i></div>Moedas: ${P.coins} · ${tier(P.rank)} (${P.rank})</div>`;}
+ $('#nav').innerHTML=`<div id="logo">W <span>FIRE</span> FPS<small>COMBATE RÁPIDO</small></div>`+NAVG.map(([g,its])=>{const visible=its.filter(([k])=>k!=='adm'||isOwner());return visible.length?`<div class="ng">${g}</div>`+visible.map(([k,n])=>`<button data-p="${k}" class="${k===curPage?'on':''}">${n}</button>`).join(''):''}).join('')+
+ `<div id="prof"><b>${CAT.icon[P.eq.icon].n} ${P.name}</b><br>${CAT.title[P.eq.title].n} · Nível ${lv}<div class="bar"><i style="width:${pr*100}%"></i></div>Moedas: ${P.coins} · ${tier(P.rank)} (${P.rank})</div>`;const admTouch=$('#touch [data-b="adm"]');if(admTouch)admTouch.hidden=!isOwner();}
 $('#nav').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;initAudio();sfx.click();page(b.dataset.p);});
 function stat(l,v,max=100){return `<div class="stat"><span>${l}</span><div><i style="width:${clamp(v/max*100,0,100)}%"></i></div></div>`;}
 let pv=null,pvId=null,pvInsp=0;
@@ -1436,7 +1575,7 @@ function pvStart(){pvStop();const cv=$('#wcv');if(!cv)return;let r;try{r=new THR
   const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;if(w!==st.w||h!==st.h){st.w=w;st.h=h;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
   if(st.auto)st.ry+=dt*.6;let ex=0,ez=0,ey=0;if(pvInsp>0){pvInsp-=dt;const k=clamp(1-pvInsp/2.6,0,1),env=Math.sin(Math.min(1,k*1.15)*Math.PI);ex=-.35*env+Math.sin(k*Math.PI*2)*.25;ey=-.9*env*Math.sin(k*Math.PI*1.5+.4);ez=.6*env*Math.sin(k*Math.PI*2.2);}
   root.rotation.set(st.rx+ex,st.ry+ey,ez);r.render(sc,cam);};requestAnimationFrame(loop);}
-function page(p,ig){curPage=p;if(ig!==undefined)ingame=ig;renderNav();const el=$('#page');el.scrollTop=0;let h='';
+function page(p,ig){if(p==='adm'&&!isOwner())p='play';curPage=p;if(ig!==undefined)ingame=ig;renderNav();const el=$('#page');el.scrollTop=0;let h='';
  if(p==='play'){const md=MODES[sel.mode],mn=sel.map==='auto'?MAPS[md.map].n+' (auto)':MAPS[sel.map].n;h=`<h2>JOGAR</h2><p class="sub">Escolha o modo e o mapa. A partida é montada com bots.</p>
   <div class="play-layout"><div><h3>Modo</h3><div class="grid">${Object.entries(MODES).map(([k,m])=>`<button class="card ${sel.mode===k?'on':''}" data-mode="${k}"><b>${m.n}</b><small>${m.d}</small></button>`).join('')}</div>
   <h3>Mapa</h3><div><span class="pill ${sel.map==='auto'?'on':''}" data-map="auto">Automático</span>${Object.entries(MAPS).map(([k,m])=>`<span class="pill ${sel.map===k?'on':''}" data-map="${k}">${m.n}</span>`).join('')}</div></div>
@@ -1458,7 +1597,7 @@ function page(p,ig){curPage=p;if(ig!==undefined)ingame=ig;renderNav();const el=$
   h=`<h2>PERFIL</h2><div class="row"><span class="big">${CAT.icon[P.eq.icon].n}</span><input type="text" id="pname" value="${P.name}" maxlength="14"><span class="pill on">${CAT.title[P.eq.title].n}</span></div>
   <h3>Progressão</h3><div class="sp"><div><b>${lv}</b><small>Nível</small></div><div><b>${P.xp}</b><small>XP total</small></div><div><b>${tier(P.rank)}</b><small>${P.rank} pontos</small></div><div><b>${P.coins}</b><small>Moedas</small></div></div>
   <h3>Estatísticas</h3><div class="sp"><div><b>${P.kills}</b><small>Eliminações</small></div><div><b>${P.assists}</b><small>Assistências</small></div><div><b>${P.deaths}</b><small>Mortes</small></div><div><b>${kd}</b><small>K/D</small></div><div><b>${P.hs}</b><small>Headshots</small></div><div><b>${P.matches}</b><small>Partidas</small></div><div><b>${P.wins}</b><small>Vitórias</small></div></div>
-  <h3>W FIRE ASCEND · RANKING</h3><div class="card" style="padding:16px"><div class="row" style="justify-content:space-between;align-items:center"><div><b style="font:800 24px var(--fd);color:var(--acc)">${rankInfo(P.rank).n}</b><div><small>${rankInfo(P.rank).desc}</small></div></div><b style="font:700 18px var(--fd)">${rankInfo(P.rank).division}</b></div><div class="bar" style="margin:12px 0"><i style="width:${rankInfo(P.rank).progress}%"></i></div><div class="row" style="justify-content:space-between"><small>${P.rank} RP</small><small>${rankInfo(P.rank).next===null?'PATENTE MÁXIMA':(rankInfo(P.rank).next-P.rank)+' RP para '+RANKS[rankInfo(P.rank).index+1].n}</small></div></div><p class="sub">8 patentes exclusivas, cada uma com divisões III, II e I. A pontuação combina resultado da equipe e desempenho individual: eliminações, assistências e headshots. RP competitivo só será concedido após validação de partidas ranqueadas online.</p><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn sec sm" id="exportProfile">EXPORTAR BACKUP</button><button class="btn sec sm" id="importProfile">IMPORTAR BACKUP</button><input type="file" id="profileBackupFile" accept="application/json,.json" hidden></div><p class="sub">Backup portátil: guarde seu arquivo para recuperar seu perfil neste ou em outro navegador. Isso ainda não é uma conta online.</p><button class="btn sec sm" id="reset">APAGAR PROGRESSO</button>`;}
+  <h3>W FIRE ASCEND · RANKING</h3><div class="card" style="padding:16px"><div class="row" style="justify-content:space-between;align-items:center"><div><b style="font:800 24px var(--fd);color:var(--acc)">${rankInfo(P.rank).n}</b><div><small>${rankInfo(P.rank).desc}</small></div></div><b style="font:700 18px var(--fd)">${rankInfo(P.rank).division}</b></div><div class="bar" style="margin:12px 0"><i style="width:${rankInfo(P.rank).progress}%"></i></div><div class="row" style="justify-content:space-between"><small>${P.rank} RP</small><small>${rankInfo(P.rank).next===null?'PATENTE MÁXIMA':(rankInfo(P.rank).next-P.rank)+' RP para '+RANKS[rankInfo(P.rank).index+1].n}</small></div></div><p class="sub">8 patentes exclusivas, cada uma com divisões III, II e I. A pontuação combina resultado da equipe e desempenho individual: eliminações, assistências e headshots. RP competitivo só será concedido após validação de partidas ranqueadas online.</p><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn sec sm" id="exportProfile">EXPORTAR BACKUP</button><button class="btn sec sm" id="importProfile">IMPORTAR BACKUP</button><input type="file" id="profileBackupFile" accept="application/json,.json" hidden></div><p class="sub">Backup portátil: guarde seu arquivo para recuperar seu perfil neste ou em outro navegador. Isso ainda não é uma conta online.</p><button class="btn sec sm" id="reset">APAGAR PROGRESSO</button>${authRole==='guest'?'<div class="card" style="margin-top:16px"><b>Modo visitante</b><p class="sub">Seu progresso desta sessão não fica salvo quando você fecha a página.</p><button class="btn sm" id="authOpen">CRIAR CONTA OU ENTRAR</button></div>':`<div class="card" style="margin-top:16px"><b>Conta conectada</b><p class="sub">${authUser?.username||'Jogador'} · Progresso salvo na nuvem.</p>${isOwner()?'<span class="pill on">PROPRIETÁRIO</span>':'<label for="ownerClaimCode">Código privado de proprietário</label><input id="ownerClaimCode" type="password" placeholder="Digite o código recebido"><button class="btn sm" id="claimOwner" style="margin-top:8px">ATIVAR PAINEL ADM</button>'}<button class="btn sec sm" id="authLogout" style="margin-top:10px">SAIR DA CONTA</button></div>`}`;}
  else if(p==='friends'){h=`<h2>AMIGOS E MULTIPLAYER</h2><p class="sub">Crie uma sala privada e compartilhe o código com seus amigos. Até 10 conexões por sala.</p><div class="card"><b id="netstatus">DESCONECTADO</b><small id="netdetail">Crie uma sala ou entre com um código.</small><div class="row" style="margin-top:12px;gap:8px"><button class="btn" id="roomcreate">CRIAR SALA</button><input id="roomcode" maxlength=8 placeholder="CÓDIGO" style="min-width:0;width:110px;text-transform:uppercase"><button class="btn sec" id="roomjoin">ENTRAR</button></div><div class="row" style="margin-top:10px"><b>Código da sala: <span id="roomdisplay">—</span></b><button class="btn sm sec" id="roomcopy">COPIAR</button><button class="btn sm sec" id="roomleave">SAIR</button></div></div><h3>JOGADORES CONECTADOS</h3><div class="card" id="roomplayers"><small>Nenhuma sala conectada.</small></div><div style="margin-top:12px"><button class="btn" id="roomstart" style="width:100%">ENTRAR NA PARTIDA</button></div><p class="sub">Quando todos estiverem na mesma sala, cada jogador deve clicar em ENTRAR NA PARTIDA. Os personagens serão sincronizados durante o jogo.</p>`;}
  else if(p==='settings')h=renderSettings();
  else if(p==='adm')h=renderAdm();
@@ -1511,8 +1650,8 @@ function importProfileBackup(file){
 $('#page').addEventListener('input',ev=>{const t=ev.target;if(t.dataset.a){const k=t.dataset.a;S.adm[k]=t.type==='checkbox'?t.checked:+t.value;if(t.type==='range'){const o=t.parentElement.querySelector('output');if(o)o.textContent=(+t.value).toFixed(t.step<1?1:0);}saveS();return;}if(!t.dataset.k)return;const k=t.dataset.k;S[k]=t.type==='checkbox'?t.checked:t.type==='color'?t.value:+t.value;if(t.type==='range'){const o=t.parentElement.querySelector('output');if(o)o.textContent=(+t.value).toFixed(t.step<1?2:0);}
  if(k==='fov'&&camera){camera.fov=S.fov;}applySettings();updateCrossPreview();});
 $('#page').addEventListener('change',ev=>{const t=ev.target;if(t.dataset.sel){S[t.dataset.sel]=t.value;if(t.dataset.sel==='style'){mats={};if(state!=='play')buildMap('arena');else{rebuildCharacterStyle();if(me)buildVM();msg('O cenário muda na próxima partida',2.2);}}applySettings();}});
-$('#page').addEventListener('click',ev=>{const t=ev.target.closest('[data-mode],[data-map],[data-diff],[data-eq],[data-wear],[data-buy],[data-gp],[data-fps],[data-fs],[data-kl],[data-rm],[data-hud],[data-admact],[data-st],[data-pv],[data-camo],[data-insp],#go,#gotr,#back,#rst,#reset,#roomcreate,#roomjoin,#roomleave,#roomcopy,#roomstart,#exportProfile,#importProfile');if(!t)return;initAudio();sfx.click();const d=t.dataset;
- if(t.id==='exportProfile'){exportProfileBackup();}else if(t.id==='importProfile'){const f=$('#profileBackupFile');if(f)f.click();}else if(t.id==='roomcreate'){createOnlineRoom();}else if(t.id==='roomjoin'){joinOnlineRoom();}else if(t.id==='roomleave'){leaveOnlineRoom();}else if(t.id==='roomcopy'){copyRoomCode();}else if(t.id==='roomstart'){if(!multiSocket||multiSocket.readyState!==WebSocket.OPEN){netStatus('CONECTE-SE À SALA','Crie ou entre em uma sala antes de iniciar.');}else{if(multiSocket.readyState===WebSocket.OPEN){multiSocket.send(JSON.stringify({type:'start_match',mode:sel.mode,map:sel.map,diff:sel.diff}));netStatus('INICIANDO PARTIDA...','Aguardando confirmação do líder da sala.');}else matchmake(sel.mode,sel.map,sel.diff);}}else if(d.mode){sel.mode=d.mode;page('play');}else if(d.map){sel.map=d.map;page('play');}else if(d.diff){sel.diff=d.diff;page('play');}
+$('#page').addEventListener('click',ev=>{const t=ev.target.closest('[data-mode],[data-map],[data-diff],[data-eq],[data-wear],[data-buy],[data-gp],[data-fps],[data-fs],[data-kl],[data-rm],[data-hud],[data-admact],[data-st],[data-pv],[data-camo],[data-insp],#go,#gotr,#back,#rst,#reset,#roomcreate,#roomjoin,#roomleave,#roomcopy,#roomstart,#exportProfile,#importProfile,#authOpen,#claimOwner,#authLogout');if(!t)return;initAudio();sfx.click();const d=t.dataset;
+ if(t.id==='authOpen'){authGateShow('welcome');$('#accountGate').hidden=false;}else if(t.id==='claimOwner'){authClaimOwner();}else if(t.id==='authLogout'){authLogout();}else if(t.id==='exportProfile'){exportProfileBackup();}else if(t.id==='importProfile'){const f=$('#profileBackupFile');if(f)f.click();}else if(t.id==='roomcreate'){createOnlineRoom();}else if(t.id==='roomjoin'){joinOnlineRoom();}else if(t.id==='roomleave'){leaveOnlineRoom();}else if(t.id==='roomcopy'){copyRoomCode();}else if(t.id==='roomstart'){if(!multiSocket||multiSocket.readyState!==WebSocket.OPEN){netStatus('CONECTE-SE À SALA','Crie ou entre em uma sala antes de iniciar.');}else{if(multiSocket.readyState===WebSocket.OPEN){multiSocket.send(JSON.stringify({type:'start_match',mode:sel.mode,map:sel.map,diff:sel.diff}));netStatus('INICIANDO PARTIDA...','Aguardando confirmação do líder da sala.');}else matchmake(sel.mode,sel.map,sel.diff);}}else if(d.mode){sel.mode=d.mode;page('play');}else if(d.map){sel.map=d.map;page('play');}else if(d.diff){sel.diff=d.diff;page('play');}
  else if(d.eq){const[s,i]=d.eq.split(':');P.loadout[s]=i;saveP();page('arsenal');}
  else if(d.wear){const[k,i]=d.wear.split(':');P.eq[k]=+i;saveP();page('custom');}
  else if(d.buy){const[k,i]=d.buy.split(':');const it=CAT[k][+i];if(P.coins>=it.p){P.coins-=it.p;P.owned[k].push(+i);P.eq[k]=+i;saveP();page('shop');}else{t.querySelector('small').textContent='Moedas insuficientes';}}
@@ -1560,6 +1699,15 @@ function joinOnlineRoom(){const code=($('#roomcode')?.value||'').toUpperCase().r
 function leaveOnlineRoom(){if(multiSocket){const ws=multiSocket;multiSocket=null;ws.close();}removeRemoteAvatars();multiRoom='';multiPlayer=null;multiRoster=[];multiMatchActive=false;const display=$('#roomdisplay');if(display)display.textContent='—';paintRoster();netStatus('DESCONECTADO','Você saiu da sala.');}
 async function copyRoomCode(){if(!multiRoom)return;try{await navigator.clipboard.writeText(multiRoom);netStatus('CÓDIGO COPIADO',`Compartilhe ${multiRoom} com seus amigos.`);}catch{netStatus('CÓDIGO DA SALA',multiRoom+' — copie manualmente.');}}
 /* ================= BOOT ================= */
+$('#authGoLogin').addEventListener('click',()=>authGateShow('login'));
+$('#authGoRegister').addEventListener('click',()=>authGateShow('register'));
+$('#authGuest').addEventListener('click',authGuest);
+$('#authBack').addEventListener('click',()=>authGateShow('welcome'));
+$('#authForgot').addEventListener('click',()=>authGateShow('recover'));
+$('#authSubmit').addEventListener('click',authSubmit);
+$('#authContinue').addEventListener('click',()=>{$('#accountGate').hidden=true;page('play');renderNav();});
+$('#authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')authSubmit();});
+authInit();
 if(initGL()){buildMap('arena');rollMissions();saveP();page('play');
  if(!P.tut){P.tut=true;saveP();}
  addEventListener('pointerdown',()=>initAudio(),{once:true});
