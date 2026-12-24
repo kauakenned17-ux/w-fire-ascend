@@ -216,7 +216,7 @@ async function handleAuth(request,env,url){
   const b=await authBody(request);if(!b||!b.profile||typeof b.profile!=="object"||Array.isArray(b.profile))return authJson({error:"Perfil inválido."},400);
   const incoming=b.profile;
   // Campos econômicos, inventário e progressão são atualizados somente por rotas server-side.
-  const protectedKeys=["coins","ascendCoins","weaponSkins","weaponSkinEquipped","pendingWeaponCaseReward","serverMatchRewards","caseRequests","owned","eq","xp","rank","wins","matches","kills","deaths","assists","hs"];
+  const protectedKeys=["coins","ascendCoins","weaponSkins","weaponSkinEquipped","pendingWeaponCaseReward","serverMatchRewards","caseRequests","owned","eq","daily","weekly","xp","rank","wins","matches","kills","deaths","assists","hs"];
   for(let attempt=0;attempt<5;attempt++){
    const current=await db.prepare("SELECT profile_json FROM users WHERE id=?").bind(user.id).first();
    if(!current)return authJson({error:"Perfil não encontrado."},404);
@@ -699,11 +699,30 @@ export class GameRoom extends DurableObject {
         if(!row)break;
         let profile={};try{profile=JSON.parse(row.profile_json||"{}");}catch(e){break;}
         const history=Array.isArray(profile.serverMatchRewards)?profile.serverMatchRewards:[];
-        if(history.includes(m.id)){const online=this.entries().find(e=>e.p.id===playerId);if(online)this.send(online.ws,{type:"account_reward",profile});break;}
+        if(history.includes(m.id)){const online=this.entries().find(e=>e.p.id===playerId);if(online)this.send(online.ws,{type:"account_reward",profile,missionRewards});break;}
         const kills=Math.max(0,m.kills?.[playerId]||0),headshots=Math.max(0,m.headshots?.[playerId]||0),assists=Math.max(0,m.assists?.[playerId]||0),deaths=Math.max(0,m.deaths?.[playerId]||0);
         const rules=MODES[m.mode],won=rules.t==="ffa"?winnerId===playerId:(winner!==-1&&winner===participant.team);
         const xp=kills*10+assists*5+headshots*3+20+(won?60:0);
-        const coins=kills*3+10+(won?50:0);
+        const timestamp=Date.now(),date=new Date(timestamp),day=date.toISOString().slice(0,10),year=date.getUTCFullYear();
+        const week=year+"w"+Math.floor((Date.UTC(year,date.getUTCMonth(),date.getUTCDate())-Date.UTC(year,0,1))/604800000);
+        profile.daily=profile.daily&&typeof profile.daily==="object"?profile.daily:{};
+        profile.weekly=profile.weekly&&typeof profile.weekly==="object"?profile.weekly:{};
+        if(profile.daily.day!==day)profile.daily={day,k:0,w:0,h:0,done:[]};
+        if(profile.weekly.wk!==week)profile.weekly={wk:week,k:0,m:0,done:[]};
+        profile.daily.done=Array.isArray(profile.daily.done)?profile.daily.done:[];
+        profile.weekly.done=Array.isArray(profile.weekly.done)?profile.weekly.done:[];
+        profile.daily.k=Math.max(0,Number(profile.daily.k)||0)+kills;
+        profile.daily.h=Math.max(0,Number(profile.daily.h)||0)+headshots;
+        if(won)profile.daily.w=Math.max(0,Number(profile.daily.w)||0)+1;
+        profile.weekly.k=Math.max(0,Number(profile.weekly.k)||0)+kills;
+        profile.weekly.m=Math.max(0,Number(profile.weekly.m)||0)+1;
+        const missionRewards=[];
+        const dailyMissions=[["k",15,60,"Faça 15 abates"],["h",4,60,"Acerte 4 headshots"],["w",1,80,"Vença 1 partida"]];
+        for(const [key,goal,reward,label] of dailyMissions)if((Number(profile.daily[key])||0)>=goal&&!profile.daily.done.includes(key)){profile.daily.done.push(key);missionRewards.push({label,reward});}
+        const weeklyMissions=[["k",100,250,"Faça 100 abates na semana"],["m",10,200,"Jogue 10 partidas"]];
+        for(const [key,goal,reward,label] of weeklyMissions)if((Number(profile.weekly[key])||0)>=goal&&!profile.weekly.done.includes(key)){profile.weekly.done.push(key);missionRewards.push({label,reward});}
+        const missionCoins=missionRewards.reduce((total,item)=>total+item.reward,0);
+        const coins=kills*3+10+(won?50:0)+missionCoins;
         profile.xp=Math.max(0,Math.floor(Number(profile.xp)||0))+xp;
         profile.coins=Math.max(0,Math.floor(Number(profile.coins)||0))+coins;
         profile.kills=Math.max(0,Math.floor(Number(profile.kills)||0))+kills;
