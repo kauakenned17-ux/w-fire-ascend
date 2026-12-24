@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://wfire.pages.dev/sitemap.xml
