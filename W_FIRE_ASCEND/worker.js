@@ -117,7 +117,11 @@ export default {
     try {
       if (request.method === "OPTIONS") return new Response(null, {headers:CORS});
       if (url.pathname.startsWith("/auth/")) return await handleAuth(request,env,url);
-      if (url.pathname === "/health") return Response.json({ok:true,service:"W FIRE ASCEND multiplayer",protocol:7,maxPlayers:10},{headers:CORS});
+      if (url.pathname === "/health") return Response.json({ok:true,service:"W FIRE ASCEND multiplayer",protocol:8,maxPlayers:10},{headers:CORS});
+      if (url.pathname === "/rooms" && request.method === "GET") {
+        const result=await env.ACCOUNTS_DB.prepare("SELECT code,name,max_players,bots_enabled,bot_count,bot_diff,players,created_at FROM room_directory WHERE players>0 ORDER BY created_at DESC LIMIT 100").all();
+        return Response.json({ok:true,rooms:result.results||[]},{headers:CORS});
+      }
       if (url.pathname === "/room" && request.headers.get("Upgrade") === "websocket") {
         const room = (url.searchParams.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);
         if (room.length < 4) return new Response("Código inválido",{status:400,headers:CORS});
@@ -135,24 +139,37 @@ export default {
 };
 
 export class GameRoom extends DurableObject {
-  constructor(ctx,env) { super(ctx,env); this.match=null; ctx.blockConcurrencyWhile(async()=>{this.match=await ctx.storage.get("match")||null;}); }
+  constructor(ctx,env) { super(ctx,env); this.env=env; this.match=null; this.roomConfig=null; ctx.blockConcurrencyWhile(async()=>{this.match=await ctx.storage.get("match")||null; this.roomConfig=await ctx.storage.get("roomConfig")||null;}); }
   async fetch(request) {
     if(request.headers.get("Upgrade")!=="websocket") return new Response("WebSocket required",{status:426});
     const u=new URL(request.url), name=(u.searchParams.get("name")||"Player").replace(/[^\p{L}\p{N} _-]/gu,"").trim().slice(0,18)||"Player";
-    const sockets=this.ctx.getWebSockets(); if(sockets.length>=10) return new Response("Sala cheia (máximo 10)",{status:409});
+    const code=(u.searchParams.get("code")||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);
+    const passHash=String(u.searchParams.get("pass")||"").slice(0,64);
+    const sockets=this.ctx.getWebSockets(), roster=this.players();
+    if(!this.roomConfig){
+      if(roster.length) return new Response("Sala indisponível",{status:404});
+      const roomName=String(u.searchParams.get("roomName")||"Sala").replace(/[^\p{L}\p{N} _-]/gu,"").trim().slice(0,32)||"Sala";
+      if(!/^[a-f0-9]{64}$/i.test(passHash)) return new Response("Senha inválida",{status:400});
+      const maxPlayers=Math.max(2,Math.min(10,Number(u.searchParams.get("maxPlayers"))||10));
+      this.roomConfig={code,name:roomName,passHash,maxPlayers,botsEnabled:u.searchParams.get("bots")==="1",botCount:Math.max(0,Math.min(8,Number(u.searchParams.get("botCount"))||0)),botDiff:["easy","medium","hard","expert"].includes(u.searchParams.get("botDiff"))?u.searchParams.get("botDiff"):"medium",createdAt:Date.now()};
+      await this.ctx.storage.put("roomConfig",this.roomConfig);
+    }
+    if(passHash!==this.roomConfig.passHash)return new Response("Senha incorreta",{status:403});
+    if(sockets.length>=this.roomConfig.maxPlayers)return new Response("Sala cheia",{status:409});
     if(this.match&&sockets.length>0)return new Response("A partida desta sala já começou",{status:409});
     if(this.match)await this.clearMatch();
-    const roster=this.players(), counts=[0,1].map(t=>roster.filter(p=>p.team===t).length), team=counts[0]<=counts[1]?0:1;
+    const counts=[0,1].map(t=>roster.filter(p=>p.team===t).length), team=counts[0]<=counts[1]?0:1;
     const player={id:crypto.randomUUID(),name,team,host:roster.length===0,joinedAt:Date.now(),...freshState()};
     const pair=new WebSocketPair(),[client,server]=Object.values(pair); this.ctx.acceptWebSocket(server); server.serializeAttachment(player);
-    this.send(server,{type:"welcome",protocol:6,player:this.publicPlayer(player),players:this.publicPlayers(),match:null});
-    this.broadcast({type:"player_joined",player:this.publicPlayer(player),players:this.publicPlayers()},server);
+    await this.env.ACCOUNTS_DB.prepare("INSERT INTO room_directory(code,name,pass_hash,max_players,bots_enabled,bot_count,bot_diff,players,created_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(code) DO UPDATE SET players=excluded.players").bind(this.roomConfig.code,this.roomConfig.name,this.roomConfig.passHash,this.roomConfig.maxPlayers,this.roomConfig.botsEnabled?1:0,this.roomConfig.botCount,this.roomConfig.botDiff,this.ctx.getWebSockets().length,this.roomConfig.createdAt).run();
+    this.send(server,{type:"welcome",protocol:8,player:this.publicPlayer(player),players:this.publicPlayers(),match:null,room:this.publicRoom()});
+    this.broadcast({type:"player_joined",player:this.publicPlayer(player),players:this.publicPlayers(),room:this.publicRoom()},server);
     return new Response(null,{status:101,webSocket:client});
   }
   entries(except=null){return this.ctx.getWebSockets().filter(w=>w!==except).map(ws=>{try{return{ws,p:ws.deserializeAttachment()}}catch{return null}}).filter(e=>e&&e.p)}
   players(){return this.entries().map(e=>e.p)}
   publicPlayer(p){return{id:p.id,name:p.name,team:p.team,host:!!p.host,hp:p.hp,dead:!!p.dead}}
-  publicPlayers(){return this.players().map(p=>this.publicPlayer(p))}
+  publicPlayers(){return this.players().map(p=>this.publicPlayer(p))}\n  publicRoom(){const c=this.roomConfig||{};return{name:c.name||"Sala",maxPlayers:c.maxPlayers||10,botsEnabled:!!c.botsEnabled,botCount:c.botCount||0,botDiff:c.botDiff||"medium",players:this.ctx.getWebSockets().length}}
   send(ws,d){try{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(d))}catch{}}
   broadcast(d,except=null){for(const ws of this.ctx.getWebSockets())if(ws!==except)this.send(ws,d)}
   async save(){await this.ctx.storage.put("match",this.match)}
@@ -374,7 +391,9 @@ export class GameRoom extends DurableObject {
     this.dropFlag(p);
     const rest=this.entries(ws).filter(e=>!e.p.gone).sort((a,b)=>a.p.joinedAt-b.p.joinedAt);
     if(p.host&&rest[0]){rest[0].p.host=true;rest[0].ws.serializeAttachment(rest[0].p);this.broadcast({type:"host_changed",playerId:rest[0].p.id},ws);}
-    this.broadcast({type:"player_left",playerId:p.id,players:rest.map(e=>this.publicPlayer(e.p))},ws);
+    this.broadcast({type:"player_left",playerId:p.id,players:rest.map(e=>this.publicPlayer(e.p)),room:this.publicRoom()},ws);
+    if(!rest.length){await this.env.ACCOUNTS_DB.prepare("DELETE FROM room_directory WHERE code=?").bind(this.roomConfig?.code||"").run();this.roomConfig=null;await this.ctx.storage.delete("roomConfig");}
+    else await this.env.ACCOUNTS_DB.prepare("UPDATE room_directory SET players=? WHERE code=?").bind(rest.length,this.roomConfig?.code||"").run();
     await this.checkWinner(ws);
   }
   async webSocketError(ws){await this.webSocketClose(ws);}
