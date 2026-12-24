@@ -160,7 +160,7 @@ async function handleAuth(request,env,url){
   let stored={};try{stored=JSON.parse(current?.profile_json||"{}");}catch(e){}
   const incoming=b.profile;
   // Campos econômicos, inventário de armas/skins e progressão são mantidos pelo servidor.
-  const protectedKeys=["coins","ascendCoins","weaponSkins","weaponSkinEquipped","pendingWeaponCaseReward","xp","rank","wins","matches","kills","deaths","assists","hs"];
+  const protectedKeys=["coins","ascendCoins","weaponSkins","weaponSkinEquipped","pendingWeaponCaseReward","serverMatchRewards","xp","rank","wins","matches","kills","deaths","assists","hs"];
   for(const key of Object.keys(incoming))if(!protectedKeys.includes(key))stored[key]=incoming[key];
   const profileJson=JSON.stringify(stored);if(profileJson.length>45000)return authJson({error:"Perfil excede o limite permitido."},413);
   const updated=await db.prepare("UPDATE users SET profile_json=? WHERE id=?").bind(profileJson,user.id).run();
@@ -263,9 +263,18 @@ export class GameRoom extends DurableObject {
   async webSocketMessage(ws,raw){
     let d;try{d=JSON.parse(typeof raw==="string"?raw:new TextDecoder().decode(raw))}catch{return}
     const p=ws.deserializeAttachment();if(!p||!d||typeof d.type!=="string")return;
+    if(d.type==="auth"){
+      if(p.userId)return this.send(ws,{type:"auth_result",ok:false,message:"Esta conexão já está associada a uma conta."});
+      const token=String(d.token||"");
+      if(!/^[a-f0-9]{64}$/i.test(token))return this.send(ws,{type:"auth_result",ok:false,message:"Sessão inválida."});
+      const row=await this.env.ACCOUNTS_DB.prepare("SELECT s.expires_at,u.id,u.username,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?").bind(await shaHex(token)).first();
+      if(!row||row.expires_at<Date.now())return this.send(ws,{type:"auth_result",ok:false,message:"Sessão expirada."});
+      p.userId=row.id;p.username=row.username;ws.serializeAttachment(p);
+      return this.send(ws,{type:"auth_result",ok:true,username:row.username});
+    }
     if(d.type==="state")return this.onState(ws,p,d);
     if(d.type==="fire")return this.resolveFire(ws,p,d);
-    if(d.type==="died"){ if(this.match&&!p.dead&&d.life===p.life){this.kill(p);ws.serializeAttachment(p);
+    if(d.type==="died"){ if(this.match&&!p.dead&&d.life===p.life){this.match.deaths[p.id]=(this.match.deaths[p.id]||0)+1;this.kill(p);ws.serializeAttachment(p);
         this.dropFlag(p);this.broadcast({type:"combat_event",shooterId:null,targetId:p.id,amount:0,head:false,killed:true,targetHp:0,targetLife:p.life},ws);await this.checkWinner();} return; }
     if(d.type==="nade")return this.onNade(ws,p,d);
     if(d.type==="boom")return this.onBoom(ws,p,d);
@@ -305,7 +314,7 @@ export class GameRoom extends DurableObject {
     const mode=Object.hasOwn(MODES,d.mode)?d.mode:"tdm", rules=MODES[mode];
     let map=Object.hasOwn(MAPS,d.map)?d.map:rules.map; if(rules.map==="br")map="br";
     const now=Date.now();
-    this.match={id:crypto.randomUUID(),mode,map,diff:safeText(d.diff,16,"medium"),startedAt:now,round:1,roundLimit:d.roundLimit===30?30:15,roundWins:[0,0],scores:[0,0],kills:{},taken:{},caps:[0,0],flags:rules.ctf?MAP_INFO[map].flags.map(h=>({home:h,pos:{...h},carrier:null,droppedAt:0})):null,zone:rules.br?newZone(MAP_INFO[map].size,rules.drop,now):null,
+    this.match={id:crypto.randomUUID(),mode,map,diff:safeText(d.diff,16,"medium"),startedAt:now,round:1,roundLimit:d.roundLimit===30?30:15,roundWins:[0,0],scores:[0,0],kills:{},headshots:{},deaths:{},taken:{},caps:[0,0],flags:rules.ctf?MAP_INFO[map].flags.map(h=>({home:h,pos:{...h},carrier:null,droppedAt:0})):null,zone:rules.br?newZone(MAP_INFO[map].size,rules.drop,now):null,
       phase:rules.rounds?"buy":"live",phaseUntil:rules.rounds?now+BUY_MS:now};
     const primary=["zip","bal9","sting","ar","dmr","burst","storm","breach","scatter","bolt","hawk"];
     const secondary=["pulse","hex","wasp"];
@@ -422,7 +431,12 @@ export class GameRoom extends DurableObject {
     }
     const isHead=headAmount>0&&bodyAmount===0;
     let amount=Math.min(MAX_HP,Math.round(bodyAmount+headAmount));target.hp=Math.max(0,target.hp-amount);const killed=target.hp<=0;
-    if(killed){this.dropFlag(target);this.kill(target);if(shooter){m.scores[shooter.team]++;m.kills[shooter.id]=(m.kills[shooter.id]||0)+1;}}
+    if(shooter&&mixed.head>0)m.headshots[shooter.id]=(m.headshots[shooter.id]||0)+1;
+    if(killed){
+      m.deaths[target.id]=(m.deaths[target.id]||0)+1;
+      this.dropFlag(target);this.kill(target);
+      if(shooter){m.scores[shooter.team]++;m.kills[shooter.id]=(m.kills[shooter.id]||0)+1;}
+    }
     ws.serializeAttachment(target);
     this.broadcast({type:"combat_event",shooterId:shooter?.id??null,targetId:target.id,amount,head:isHead,killed,targetHp:target.hp,targetLife:target.life,scores:m.scores,shooterKills:shooter?m.kills[shooter.id]||0:0,weapon,at:Date.now()});
   }
@@ -498,8 +512,37 @@ export class GameRoom extends DurableObject {
     await this.ctx.storage.setAlarm(Date.now()+BETWEEN_MS);
   }
 
+  async settleMatchRewards(winner,winnerId,m){
+    for(const {ws,p} of this.entries()){
+      if(!p.userId)continue;
+      for(let attempt=0;attempt<5;attempt++){
+        const row=await this.env.ACCOUNTS_DB.prepare("SELECT profile_json FROM users WHERE id=?").bind(p.userId).first();
+        if(!row)break;
+        let profile={};try{profile=JSON.parse(row.profile_json||"{}");}catch(e){break;}
+        const history=Array.isArray(profile.serverMatchRewards)?profile.serverMatchRewards:[];
+        if(history.includes(m.id)){this.send(ws,{type:"account_reward",profile});break;}
+        const kills=Math.max(0,m.kills[p.id]||0),headshots=Math.max(0,m.headshots[p.id]||0),deaths=Math.max(0,m.deaths[p.id]||0);
+        const won=winnerId===p.id||(winner!==-1&&winner===p.team);
+        const xp=kills*10+headshots*3+20+(won?60:0);
+        const coins=kills*3+10+(won?50:0);
+        profile.xp=Math.max(0,Math.floor(Number(profile.xp)||0))+xp;
+        profile.coins=Math.max(0,Math.floor(Number(profile.coins)||0))+coins;
+        profile.kills=Math.max(0,Math.floor(Number(profile.kills)||0))+kills;
+        profile.deaths=Math.max(0,Math.floor(Number(profile.deaths)||0))+deaths;
+        profile.hs=Math.max(0,Math.floor(Number(profile.hs)||0))+headshots;
+        profile.matches=Math.max(0,Math.floor(Number(profile.matches)||0))+1;
+        if(won)profile.wins=Math.max(0,Math.floor(Number(profile.wins)||0))+1;
+        profile.serverMatchRewards=[...history,m.id].slice(-50);
+        const result=await this.env.ACCOUNTS_DB.prepare("UPDATE users SET profile_json=? WHERE id=? AND profile_json=?")
+          .bind(JSON.stringify(profile),p.userId,row.profile_json).run();
+        if(result.meta?.changes>0){this.send(ws,{type:"account_reward",profile});break;}
+      }
+    }
+  }
   async finish(winner,winnerId=null){
-    this.broadcast({type:"match_finished",winner,winnerId,roundWins:this.match.roundWins});
+    const m=this.match;if(!m)return;
+    await this.settleMatchRewards(winner,winnerId,m);
+    this.broadcast({type:"match_finished",winner,winnerId,roundWins:m.roundWins});
     await this.clearMatch(); // libera a sala para uma nova partida
   }
 
