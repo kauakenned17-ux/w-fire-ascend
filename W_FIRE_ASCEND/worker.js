@@ -322,6 +322,7 @@ export class GameRoom extends DurableObject {
       }
       entry.ws.serializeAttachment(p);
     }
+    if(this.match&&this.match.id===matchId){await this.saveBots();await this.save();}
   }
 
   async webSocketMessage(ws,raw){
