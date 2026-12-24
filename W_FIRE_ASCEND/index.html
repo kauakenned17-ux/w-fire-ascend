@@ -1399,9 +1399,10 @@ function giveWeapons(e){const m=M.mode;
  if(!e.isMe)e.armT=m.br?12:3;
  e.slot=e.inv.length>1?1:0;e.reload=0;e.equipT=.35;e.utils=e.isMe?{frag:2,smoke:1,flash:1}:{};e.heals=e.isMe?2:0;e.us='frag';e.stamina=100;e.sprintLock=false;}
 function applyMesh(e){if(!e.mesh)return;e.mesh.userData.gun.visible=true;}
-function spawnEnt(e){const m=M.mode;let sp;const cands=m.t==='team'?map.spawns[e.team]:map.ffa;
- let best=null,bs=-1;const n=m.t==='team'?cands.length:12;for(let i=0;i<n;i++){const c=m.t==='team'?cands[i%cands.length]:pick(cands);let md=1e9;for(const o of ents)if(o!==e&&!o.dead&&enemy(e,o))md=Math.min(md,Math.hypot(o.pos.x-c.x,o.pos.z-c.z));if(m.t==='team')md+=Math.random()*8;if(md>bs){bs=md;best=c;}}
- sp=best||V3();e.pos.set(sp.x+(m.t==='team'?rnd(-.4,.4):0),sp.y||0,sp.z);e.vx=e.vy=e.vz=0;e.hp=maxHp(e);e.dead=false;e.protect=1.6;e.h=1.7;e.crouch=false;e.yaw=Math.atan2(-e.pos.x,-e.pos.z)+(m.t==='team'?0:rnd(-1,1));e.pitch=0;e.dmgLog={};e.dmgT={};e.carry=-1;e.bloom=0;
+function spawnEnt(e){const m=M.mode;let sp;const serverSpawn=e.isMe&&multiMatchActive&&multiPlayer?.id&&netMatch?.spawnPoints?.[multiPlayer.id];
+ if(serverSpawn)sp=V3(serverSpawn.x,serverSpawn.y||0,serverSpawn.z);
+ else{const cands=m.t==='team'?map.spawns[e.team]:map.ffa;let best=null,bs=-1;const n=m.t==='team'?cands.length:12;for(let i=0;i<n;i++){const c=m.t==='team'?cands[i%cands.length]:pick(cands);let md=1e9;for(const o of ents)if(o!==e&&!o.dead&&enemy(e,o))md=Math.min(md,Math.hypot(o.pos.x-c.x,o.pos.z-c.z));if(m.t==='team')md+=Math.random()*8;if(md>bs){bs=md;best=c;}}sp=best||V3();}
+ e.pos.set(sp.x+(!serverSpawn&&m.t==='team'?rnd(-.4,.4):0),sp.y||0,sp.z);e.vx=e.vy=e.vz=0;e.hp=maxHp(e);e.dead=false;e.protect=1.6;e.h=1.7;e.crouch=false;e.yaw=Math.atan2(-e.pos.x,-e.pos.z)+(m.t==='team'?0:rnd(-1,1));e.pitch=0;e.dmgLog={};e.dmgT={};e.carry=-1;e.bloom=0;
  if(!m.gg||!e.inv.length)giveWeapons(e);else{const id=LADDER[e.ladder];e.inv=[knife(),{id,mag:W[id].mag,res:e.isMe?W[id].res:9999}];e.armT=3;e.slot=1;e.reload=0;e.equipT=.35;}
  if(e.mesh){e.mesh.visible=true;e.mesh.rotation.x=0;e.mesh.position.y=0;rebuildGun(e);}}
 function rebuildGun(e){if(!e.mesh)return;const ud=e.mesh.userData,par=ud.gun.parent||e.mesh;par.remove(ud.gun);const prev=S.style;if(prev==='rivals')S.style='mc';const g=buildGun(e.inv[e.slot].id,e.isMe?CAT.skin[P.eq.skin].c:teamCol(e.team),true);S.style=prev;g.position.copy(ud.gunPos||V3(.3,1.05,-.3));if(ud.gunRot)g.rotation.copy(ud.gunRot);if(ud.gunScale)g.scale.setScalar(ud.gunScale);par.add(g);ud.gun=g;}
@@ -1865,7 +1866,7 @@ function buildChute(col){const g=new THREE.Group();const dm=new THREE.SphereGeom
  const w=new THREE.Mesh(new THREE.SphereGeometry(2.22,14,7,0,Math.PI*.5,0,Math.PI/2),new THREE.MeshLambertMaterial({color:0xf2f4f8,side:THREE.DoubleSide}));w.scale.set(1,.6,1);w.position.y=3.6;g.add(w);
  const pts=[];for(let i=0;i<8;i++){const a=i/8*Math.PI*2;pts.push(V3(Math.cos(a)*2.1,3.6,Math.sin(a)*2.1),V3(0,1.3,0));}
  g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xdddddd})));g.visible=false;return g;}
-function startDrop(){const pl=buildPlane();plane={g:pl,pos:V3(-150,130,rnd(-8,8)),vx:26};mapGroup.add(pl);pl.position.copy(plane.pos);M.drop={t:0,auto:7.4};jp=true;
+function startDrop(){const pl=buildPlane(),ds=multiMatchActive&&netMatch?.dropStart;plane={g:pl,pos:ds?V3(ds.x,ds.y,ds.z):V3(-150,130,rnd(-8,8)),vx:26};mapGroup.add(pl);pl.position.copy(plane.pos);M.drop={t:0,auto:7.4};jp=true;
  if(me.chute)scene.remove(me.chute);me.chute=buildChute(0x2f7ed8);scene.add(me.chute);
  for(const e of ents){e.air={mode:'plane',jt:e.isMe?99:rnd(3.4,7.2),tp:pick(map.ffa)};e.pos.copy(plane.pos);e.vx=e.vy=e.vz=0;e.protect=1;
   if(!e.isMe){e.chute=buildChute(teamCol(e.team));e.mesh.add(e.chute);e.mesh.visible=false;}}
