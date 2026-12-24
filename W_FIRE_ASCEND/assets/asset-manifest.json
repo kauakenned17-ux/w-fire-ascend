@@ -49,6 +49,15 @@
       "file": "assets/models/kongou_cyberpunk2077_4k_pbr_model.glb",
       "type": "character_or_prop",
       "status": "not_integrated_asset_review_needed"
+    },
+    {
+      "file": "assets/models/soldier_nx77rt.glb",
+      "type": "character",
+      "mapped_to": "player_and_bots_local_remote",
+      "rig": "Mixamo humanoid 25 joints",
+      "animations": 37,
+      "license": "Poly Molly Free License",
+      "status": "integrated_pending_browser_validation"
     }
   ],
   "deployment_note": "Cloudflare Pages deployment path filter set to match all repository changes."
