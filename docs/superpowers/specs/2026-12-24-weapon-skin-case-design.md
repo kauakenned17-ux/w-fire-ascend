@@ -24,6 +24,7 @@ Replace the global-only cosmetic shop experience with a weapon-specific skin col
 - ASCEND COINS is added as a separate zero-initialized balance for future special content; this first case uses W-COINS only.
 - Skins are cosmetic and do not modify damage, recoil, cadence, hitboxes, or weapon handling.
 - The current match-round buy system remains untouched.
+- Existing profile-cosmetic purchases (titles, icons, effects, and legacy profile skins) remain available below the new weapon case.
 - Guest profiles are session-only under the current auth design; account-backed profiles continue using the existing save endpoint.
 
 ## Acceptance
