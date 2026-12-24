@@ -1304,7 +1304,23 @@ function tryFire(e){const it=e.inv[e.slot],w=W[it.id];if(e.reload>0||now<e.nextF
  fireWeapon(e);const rm=e.isMe?(S.adm.rate||1):1;if(w.burst){e.burst--;e.nextFire=now+(e.burst>0?.065:60/w.rpm*1.6)/rm;}else e.nextFire=now+60/w.rpm/rm;return true;}
 
 /* ---- grenades ---- */
-function throwNade(e,type,vel){const p=eyeOf(e);const m=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),mat(type==='frag'?0x37c97a:type==='smoke'?0xaaaaaa:0xffffff));fxGroup.add(m);m.position.copy(p);nades.push({m,p,v:vel,t:type==='smoke'?1.4:2.1,type,o:e});}
+let GRENADE_TEMPLATE=null,GRENADE_LOADING=false;
+function loadGrenadeTemplate(){
+ if(GRENADE_TEMPLATE||GRENADE_LOADING||!window.THREE?.GLTFLoader)return;
+ GRENADE_LOADING=true;if(!glbLoader)glbLoader=new THREE.GLTFLoader();
+ glbLoader.load('./assets/hand-grenade.glb',g=>{
+  GRENADE_TEMPLATE=g.scene;GRENADE_TEMPLATE.updateMatrixWorld(true);
+  const b=new THREE.Box3().setFromObject(GRENADE_TEMPLATE),sz=b.getSize(V3()),center=b.getCenter(V3()),max=Math.max(sz.x,sz.y,sz.z,.0001);
+  GRENADE_TEMPLATE.position.sub(center);GRENADE_TEMPLATE.scale.multiplyScalar(.24/max);
+  GRENADE_TEMPLATE.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
+  for(const n of nades){const replacement=GRENADE_TEMPLATE.clone(true);replacement.position.copy(n.p);fxGroup.remove(n.m);n.m=replacement;fxGroup.add(replacement);}
+ },undefined,e=>{GRENADE_LOADING=false;console.warn('Falha ao carregar granada GLB; mantendo fallback.',e);});
+}
+function throwNade(e,type,vel){
+ const p=eyeOf(e);loadGrenadeTemplate();
+ const m=GRENADE_TEMPLATE?GRENADE_TEMPLATE.clone(true):new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),mat(type==='frag'?0x37c97a:type==='smoke'?0xaaaaaa:0xffffff));
+ fxGroup.add(m);m.position.copy(p);nades.push({m,p,v:vel,t:type==='smoke'?1.4:2.1,type,o:e});
+}
 function myThrow(){const t=me.us;if(!me.utils[t]||me.dead)return;me.utils[t]--;const d=dirOf(me.yaw,me.pitch),v=d.multiplyScalar(17).add(V3(me.vx*.5,3.5,me.vz*.5)),p=eyeOf(me);netSend({type:'nade',kind:t,p:{x:p.x,y:p.y,z:p.z},v:{x:v.x,y:v.y,z:v.z}});throwNade(me,t,v);sfx.swap();}
 function updNades(dt){for(let i=nades.length-1;i>=0;i--){const n=nades[i];n.t-=dt;n.v.y-=GRAV*dt;const np=n.p.clone().addScaledVector(n.v,dt);
   const fe={pos:np,r:.12,h:.24};fe.pos=V3(np.x,np.y-.12,np.z);
