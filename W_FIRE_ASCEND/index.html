@@ -700,13 +700,21 @@ function buildKarambit(){const g=new THREE.Group(),m=(c,me,ro)=>new THREE.MeshSt
  const k=new THREE.Group();k.add(bl,hd,ring);k.rotation.y=Math.PI/2;k.position.set(0,0,-.06);const tilt=new THREE.Group();tilt.add(k);tilt.rotation.x=.25;g.add(tilt);return g;}
 function buildGunProcedural(id,col,hd){if(id==='karambit')return buildKarambit();if(hd){try{return applyCamo(buildHD(id,col));}catch(e){console.error(e);}}return buildGunLo(id,col);}
 const GLB_WEAPONS={ar:'m4a1.glb',dmr:'scar-l_assault_rifle_lowpoly_game_ready_3d_model.glb',zip:'beretta_pmx_pmxs_comune.glb',storm:'low_poly_ak47.glb',karambit:'red_ps1_karambit.glb'};
+// Cada arquivo foi inspecionado pelo seu bounding box e estrutura GLTF.
+// A direção do cano/lâmina não é igual em todos: não aplicar uma rotação global.
+const GLB_ORIENTATION={
+ ar:{axis:'x',angle:Math.PI/2},       // M4A1: cano no +X -> frente da câmera (-Z)
+ dmr:{axis:'x',angle:Math.PI/2},      // SCAR-L: eixo longitudinal X
+ zip:{axis:'z',angle:Math.PI},        // Beretta PMX: eixo longitudinal Z
+ storm:{axis:'x',angle:-Math.PI/2},   // AK: nó "Front" está no -X
+ karambit:{axis:'z',angle:Math.PI}    // Karambit: eixo longitudinal Z
+};
 const GLB_CACHE={},GLB_WAITERS={};let glbLoader=null;
-function prepareWeaponGLB(src,id){const model=src.clone(true);const box=new THREE.Box3().setFromObject(model),size=box.getSize(V3()),center=box.getCenter(V3());
- let axis='z',max=size.z;if(size.x>max){axis='x';max=size.x;}if(size.y>max){axis='y';max=size.y;}
- if(axis==='x')model.rotation.y+=Math.PI/2;else if(axis==='y')model.rotation.x-=Math.PI/2;
- // Os modelos GLB enviados estão com o eixo longitudinal apontando para trás no jogo (forward = -Z).
- // Depois de alinhar o maior eixo ao comprimento, inverte a direção em 180° no eixo vertical.
- model.rotation.y+=Math.PI;
+function prepareWeaponGLB(src,id){const model=src.clone(true);const box=new THREE.Box3().setFromObject(model),size=box.getSize(V3());
+ const orient=GLB_ORIENTATION[id]||{axis:'z',angle:0};
+ if(orient.axis==='x')model.rotation.y+=orient.angle;
+ else if(orient.axis==='y')model.rotation.x+=orient.angle;
+ else model.rotation.y+=orient.angle;
  model.updateMatrixWorld(true);const fitted=new THREE.Box3().setFromObject(model),fsize=fitted.getSize(V3()),fcenter=fitted.getCenter(V3());
  model.position.sub(fcenter);const target=(W[id]&&W[id].len)||.6;model.scale.multiplyScalar(target/Math.max(fsize.x,fsize.y,fsize.z,.0001));
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.needsUpdate=true;}}});return model;}
@@ -1147,14 +1155,16 @@ function updPlayer(dt){const e=me;
 let jbuf=0,sprintNow=false,slideCd=0,slideReq=0,sprintPrev=false,crouchTog=false,swapReq=0,healReq=0,nadeReq=0,pausedInput=false;
 
 /* ================= VIEWMODEL ================= */
-function buildVM(){if(vm)camera.remove(vm);if(!me)return;const it=me.inv[me.slot];vm=new THREE.Group();const hd=true;const g=buildGun(it.id,CAT.skin[P.eq.skin].c,hd);g.traverse(o=>{if(o.isMesh)o.castShadow=false;});vm.add(g);vm.userData.gun=g;
+function buildVM(){if(vm)camera.remove(vm);if(!me)return;const it=me.inv[me.slot];vm=new THREE.Group();const hd=true;const g=buildGun(it.id,CAT.skin[P.eq.skin].c,hd);g.traverse(o=>{if(o.isMesh)o.castShadow=false;});vm.add(g);vm.userData.gun=g;vm.userData.knifeDraw=!!W[it.id].melee;vm.userData.drawDuration=vm.userData.knifeDraw?.82:.35;if(vm.userData.knifeDraw)me.equipT=Math.max(me.equipT||0,.82);
  if(g.userData.rh)g.add(buildArms(g.userData,0x30343d));else{const hc=0xf1c9a5;if(W[it.id].melee){g.scale.setScalar(1.5);g.position.set(-.05,.05,0);g.rotation.set(.1,.45,-.15);mk(.075,.08,.085,0xc9976f,-.015,-.005,.035,vm,false);mk(.08,.08,.22,0x30343d,.02,-.055,.17,vm,false);}else{mk(.07,.07,.16,hc,.0,-.07,.05,vm,false);mk(.07,.07,.14,hc,-.04,-.12,-W[it.id].len*.4,vm,false);}}
  vm.traverse(o=>{if(o.isMesh)o.renderOrder=999;});camera.add(vm);vm.position.set(.22,-.2,-.45);}
 let inspT=0;
 function updVM(dt){if(!vm||!me)return;const e=me,w=W[e.inv[e.slot].id];vmKick=Math.max(0,vmKick-dt*9);
  let tx=.22,ty=-.2,tz=-.45;const ads=e.ads&&!w.scope&&!w.melee?1:0;if(ads){tx=0;ty=-((vm.userData.gun.userData.sy)||.125)-.005;tz=-.38;}else if(e.ads&&w.scope){tx=0;ty=-.2;tz=-.1;}
  const hs=Math.hypot(e.vx,e.vz),sw=S.sway?Math.sin(now*1.6)*.002:0,bb=S.sway?Math.sin(bobT*2.2)*Math.min(1,hs/8)*.012:0;
- let rx=0,ry=0;if(e.equipT>0){rx=-e.equipT/.35*1.1;ty-=e.equipT/.35*.15;}
+ let rx=0,ry=0;if(e.equipT>0){const dur=vm.userData.drawDuration||.35,k=clamp(1-e.equipT/dur,0,1),ease=k*k*(3-2*k);
+  if(vm.userData.knifeDraw){const pull=1-ease;rx=-1.25*pull+.10*Math.sin(k*Math.PI);ry=-1.05*pull;rz=.82*pull-.12*Math.sin(k*Math.PI);tx+=.13*pull;ty-=.22*pull;tz+=.16*pull;}
+  else{rx=-e.equipT/.35*1.1;ty-=e.equipT/.35*.15;}}
  if(e.reload>0){const k=1-e.reload/W[e.inv[e.slot].id].rel;const s=Math.sin(k*Math.PI);rx=-s*.7;ry=s*.5;ty-=s*.12;}
  if(slideT>0)ry+=.2;if(!e.onGround)ty+=.01;
  let rz=0;if(inspT>0){if(inp.fire||e.reload>0||e.ads||swapReq||e.equipT>0||slideT>0)inspT=0;else{inspT-=dt;const k=clamp(1-inspT/2.6,0,1),env=Math.sin(Math.min(1,k*1.15)*Math.PI);rx+=-.35*env+Math.sin(k*Math.PI*2)*.25;ry+=-.9*env*Math.sin(k*Math.PI*1.5+.4)-.3*env;rz=.6*env*Math.sin(k*Math.PI*2.2);tx-=.06*env;ty+=.04*env;tz+=.1*env;}}
