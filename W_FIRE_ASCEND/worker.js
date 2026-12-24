@@ -683,11 +683,15 @@ export class GameRoom extends DurableObject {
   async webSocketClose(ws){
     const p=ws.deserializeAttachment();if(!p||p.gone)return;p.gone=true;ws.serializeAttachment(p);
     this.dropFlag(p);
-    const rest=this.entries(ws).filter(e=>!e.p.gone).sort((a,b)=>a.p.joinedAt-b.p.joinedAt);
+    const rest=this.entries(ws).filter(e=>!e.p.gone&&!e.p.isBot).sort((a,b)=>a.p.joinedAt-b.p.joinedAt);
     if(p.host&&rest[0]){rest[0].p.host=true;rest[0].ws.serializeAttachment(rest[0].p);this.broadcast({type:"host_changed",playerId:rest[0].p.id},ws);}
-    this.broadcast({type:"player_left",playerId:p.id,players:rest.map(e=>this.publicPlayer(e.p)),room:this.publicRoom()},ws);
-    if(!rest.length){await this.env.ACCOUNTS_DB.prepare("DELETE FROM room_directory WHERE code=?").bind(this.roomConfig?.code||"").run();this.roomConfig=null;await this.ctx.storage.delete("roomConfig");}
-    else await this.env.ACCOUNTS_DB.prepare("UPDATE room_directory SET players=? WHERE code=?").bind(rest.length,this.roomConfig?.code||"").run();
+    const active=this.players().filter(q=>!q.gone);
+    this.broadcast({type:"player_left",playerId:p.id,players:active.map(q=>this.publicPlayer(q)),room:this.publicRoom()},ws);
+    if(!rest.length){
+      this.botPlayers=[];await this.ctx.storage.delete("bots");
+      await this.env.ACCOUNTS_DB.prepare("DELETE FROM room_directory WHERE code=?").bind(this.roomConfig?.code||"").run();
+      this.roomConfig=null;await this.ctx.storage.delete("roomConfig");
+    }else await this.env.ACCOUNTS_DB.prepare("UPDATE room_directory SET players=? WHERE code=?").bind(rest.length,this.roomConfig?.code||"").run();
     await this.checkWinner(ws);
   }
   async webSocketError(ws){await this.webSocketClose(ws);}
