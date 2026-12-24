@@ -223,7 +223,7 @@ export default {
 };
 
 export class GameRoom extends DurableObject {
-  constructor(ctx,env) { super(ctx,env); this.env=env; this.match=null; this.roomConfig=null; ctx.blockConcurrencyWhile(async()=>{this.match=await ctx.storage.get("match")||null; this.roomConfig=await ctx.storage.get("roomConfig")||null;}); }
+  constructor(ctx,env) { super(ctx,env); this.env=env; this.match=null; this.roomConfig=null; this.botPlayers=[]; ctx.blockConcurrencyWhile(async()=>{this.match=await ctx.storage.get("match")||null; this.roomConfig=await ctx.storage.get("roomConfig")||null;const saved=await ctx.storage.get("bots")||[];this.botPlayers=saved.map(p=>this.makeBotEntry(p));}); }
   async fetch(request) {
     if(request.headers.get("Upgrade")!=="websocket") return new Response("WebSocket required",{status:426});
     const u=new URL(request.url), name=(u.searchParams.get("name")||"Player").replace(/[^\p{L}\p{N} _-]/gu,"").trim().slice(0,18)||"Player";
@@ -250,15 +250,78 @@ export class GameRoom extends DurableObject {
     this.broadcast({type:"player_joined",player:this.publicPlayer(player),players:this.publicPlayers(),room:this.publicRoom()},server);
     return new Response(null,{status:101,webSocket:client});
   }
-  entries(except=null){return this.ctx.getWebSockets().filter(w=>w!==except).map(ws=>{try{return{ws,p:ws.deserializeAttachment()}}catch{return null}}).filter(e=>e&&e.p)}
+  makeBotEntry(p){
+    const holder={p},ws={readyState:1,serializeAttachment(value){holder.p=value;},deserializeAttachment(){return holder.p;},send(){},close(){}};
+    return{ws,get p(){return holder.p},set p(value){holder.p=value}};
+  }
+  entries(except=null){
+    const online=this.ctx.getWebSockets().filter(w=>w!==except).map(ws=>{try{return{ws,p:ws.deserializeAttachment()}}catch{return null}}).filter(e=>e&&e.p);
+    return online.concat(this.botPlayers.filter(b=>b.ws!==except));
+  }
   players(){return this.entries().map(e=>e.p)}
-  publicPlayer(p){return{id:p.id,name:p.name,team:p.team,host:!!p.host,hp:p.hp,dead:!!p.dead,money:p.money||0,ownedWeapons:p.ownedWeapons||["pulse"],currentWeapon:p.currentWeapon||"pulse"}}
+  publicPlayer(p){return{id:p.id,name:p.name,team:p.team,host:!!p.host,isBot:!!p.isBot,hp:p.hp,dead:!!p.dead,money:p.money||0,ownedWeapons:p.ownedWeapons||["pulse"],currentWeapon:p.currentWeapon||"pulse"}}
   publicPlayers(){return this.players().map(p=>this.publicPlayer(p))}
   publicRoom(){const c=this.roomConfig||{};return{name:c.name||"Sala",maxPlayers:c.maxPlayers||10,botsEnabled:!!c.botsEnabled,botCount:c.botCount||0,botDiff:c.botDiff||"medium",players:this.ctx.getWebSockets().length}}
   send(ws,d){try{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(d))}catch{}}
   broadcast(d,except=null){for(const ws of this.ctx.getWebSockets())if(ws!==except)this.send(ws,d)}
   async save(){await this.ctx.storage.put("match",this.match)}
-  async clearMatch(){this.match=null;await this.ctx.storage.delete("match");await this.ctx.storage.deleteAlarm();}
+  async saveBots(){await this.ctx.storage.put("bots",this.botPlayers.map(b=>b.p))}
+  async clearMatch(){this.match=null;this.botPlayers=[];await this.ctx.storage.delete("match");await this.ctx.storage.delete("bots");await this.ctx.storage.deleteAlarm();}
+  botBlocked(mapId,x,z){
+    return (MAPS[mapId]||[]).some(b=>x+.45>b[0]&&x-.45<b[3]&&z+.45>b[2]&&z-.45<b[5]&&1.7>b[1]&&0<b[4]);
+  }
+  botSpawn(mapId,team,index=0){
+    const size=MAP_INFO[mapId]?.size||64,cx=(team===0?-.27:.27)*size;
+    for(let tries=0;tries<300;tries++){
+      const x=cx+(Math.random()-.5)*size*.36,z=(Math.random()-.5)*size*.72;
+      if(Math.hypot(x,z)<5||this.botBlocked(mapId,x,z))continue;
+      if(this.entries().some(e=>e.p.position&&Math.hypot(e.p.position.x-x,e.p.position.z-z)<3))continue;
+      return{x,y:0,z};
+    }
+    return{x:cx,y:0,z:(index%2?1:-1)*size*.2};
+  }
+  async tickBots(){
+    const m=this.match;if(!m||!this.botPlayers.length||m.phase!=="live")return;
+    const rules=MODES[m.mode],matchId=m.id,now=Date.now(),dt=.25;
+    for(const entry of this.botPlayers){
+      if(!this.match||this.match.id!==matchId)return;
+      const p=entry.ws.deserializeAttachment();if(!p)continue;
+      if(p.dead){
+        if(rules.nores||now<(p.respawnAt||0))continue;
+        p.dead=false;p.hp=MAX_HP;p.heals=0;p.armor=0;p.helmet=false;p.nades=[];p.thrown=0;p.utils={frag:1,smoke:0,flash:0};p.position=this.botSpawn(m.map,p.team);p.reloadUntil=0;
+      }
+      if(!p.position)p.position=this.botSpawn(m.map,p.team);
+      const targets=this.entries(entry.ws).filter(e=>!e.p.dead&&e.p.position&&(rules.t==="ffa"||e.p.team!==p.team));
+      if(!targets.length)continue;
+      targets.sort((a,b)=>Math.hypot(a.p.position.x-p.position.x,a.p.position.z-p.position.z)-Math.hypot(b.p.position.x-p.position.x,b.p.position.z-p.position.z));
+      const target=targets[0].p,dx=target.position.x-p.position.x,dz=target.position.z-p.position.z;
+      let horizontal=Math.hypot(dx,dz),dy=(target.position.y+target.h*.62)-(p.position.y+p.h-.15);
+      const diff=this.roomConfig?.botDiff||"medium",speed=diff==="easy"?4:diff==="hard"?6.3:diff==="expert"?7:5.2;
+      if(horizontal>9){
+        const step=Math.min(horizontal-8,speed*dt),nx=p.position.x+dx/horizontal*step,nz=p.position.z+dz/horizontal*step;
+        if(!this.botBlocked(m.map,nx,p.position.z))p.position.x=nx;
+        else if(!this.botBlocked(m.map,p.position.x,nz))p.position.z=nz;
+        else if(!this.botBlocked(m.map,p.position.x+dz/horizontal*step,p.position.z-dx/horizontal*step)){p.position.x+=dz/horizontal*step;p.position.z-=dx/horizontal*step;}
+      }
+      horizontal=Math.hypot(target.position.x-p.position.x,target.position.z-p.position.z);
+      dy=(target.position.y+target.h*.62)-(p.position.y+p.h-.15);
+      const spread=diff==="easy"?.09:diff==="hard"?.025:diff==="expert"?.008:.05;
+      const yaw=Math.atan2(-(target.position.x-p.position.x),-(target.position.z-p.position.z))+(Math.random()-.5)*spread;
+      const pitch=Math.atan2(dy,Math.max(.01,horizontal))+(Math.random()-.5)*spread*.6;
+      p.rotation={y:yaw,p:Math.max(-1.5,Math.min(1.5,pitch))};p.lastStateAt=now;
+      this.broadcast({type:"state",playerId:p.id,team:p.team,position:p.position,rotation:p.rotation,h:p.h,w:p.w,moving:horizontal>9},entry.ws);
+      const weapon=WEAPONS[p.w],distance=Math.hypot(horizontal,dy);
+      if(weapon&&distance<weapon[3]*.78){
+        const ammo=p.ammo?.[p.w];
+        if(!weapon[5]&&ammo&&ammo.mag<=0&&ammo.res>0&&!p.reloadUntil)p.reloadUntil=now+weapon[8]*1000;
+        else if(weapon[5]||ammo?.mag>0){
+          const dir={x:-Math.sin(p.rotation.y)*Math.cos(p.rotation.p),y:Math.sin(p.rotation.p),z:-Math.cos(p.rotation.y)*Math.cos(p.rotation.p)};
+          await this.resolveFire(entry.ws,p,{weapon:p.w,directions:Array.from({length:weapon[1]},()=>dir)});
+        }
+      }
+      entry.ws.serializeAttachment(p);
+    }
+  }
 
   async webSocketMessage(ws,raw){
     let d;try{d=JSON.parse(typeof raw==="string"?raw:new TextDecoder().decode(raw))}catch{return}
