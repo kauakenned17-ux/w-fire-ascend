@@ -210,7 +210,7 @@ export class GameRoom extends DurableObject {
     if(kind==="weapon"){p.ownedWeapons=Array.isArray(p.ownedWeapons)?p.ownedWeapons:["pulse"];if(!p.ownedWeapons.includes(item))p.ownedWeapons.push(item);p.currentWeapon=item;p.w=item;}
     if(kind==="gear"){if(item==="vest")p.armor=100;else p.helmet=true;}
     if(kind==="utility"){p.nades=Array.isArray(p.nades)?p.nades:[];p.nades.push(item);}
-    ws.serializeAttachment(p);this.send(ws,{type:"buy_result",ok:true,money:p.money,weapon:kind==="weapon"?item:null,kind,item,message:"Compra confirmada."});
+    ws.serializeAttachment(p);this.send(ws,{type:"buy_result",ok:true,money:p.money,weapon:kind==="weapon"?item:null,kind,item,armor:p.armor,helmet:p.helmet,nades:p.nades,message:"Compra confirmada."});
   }
   async startMatch(ws,p,d){
     const fail=(code,message)=>this.send(ws,{type:"error",code,message});
@@ -327,7 +327,7 @@ export class GameRoom extends DurableObject {
     if(!this.match||p.dead||!p.position)return;
     await this.goLive();
     if(this.match.phase!=="live")return;
-    const weapon=WEAPONS[d.weapon];if(!weapon)return;const [dmg,pellets,hs,rng,rpm,melee]=weapon;
+    const weapon=WEAPONS[d.weapon];if(!weapon||(d.weapon!=="karambit"&&!(p.ownedWeapons||[]).includes(d.weapon)))return;const [dmg,pellets,hs,rng,rpm,melee]=weapon;
     const now=Date.now();if(now-p.lastFireAt<Math.max(55,60000/rpm*.72))return;p.lastFireAt=now;ws.serializeAttachment(p);
     const dirs=Array.isArray(d.directions)?d.directions.slice(0,pellets):[];
     const rules=MODES[this.match.mode], boxes=MAPS[this.match.map], reach=rng*1.4;
