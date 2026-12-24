@@ -97,3 +97,20 @@ Estas especialidades devem ser aplicadas em toda alteração do projeto. São ch
 - **Security Auditor:** nenhuma nova entrada de rede, persistência ou permissão foi criada; teste de abuso não executado.
 - **UI/UX Inspector:** HUD e controles não foram alterados; leitura visual do personagem em diferentes resoluções ainda precisa de conferência manual.
 - **QA Director:** sintaxe aprovada; validação visual, gameplay, multiplayer e FPS seguem como critérios pendentes.
+
+## Atualização 2026-12-24 — integração do personagem Soldier rigado
+
+- Copiado `soldier_nx77rt.glb` para `assets/models/soldier_nx77rt.glb`, dentro da raiz publicada pelo Pages; o arquivo original na raiz do repositório foi mantido temporariamente até a validação final.
+- GLB validado estruturalmente: glTF 2.0, 1.483.784 bytes, 48 nós, 20 meshes, 1 skin com 25 juntas Mixamo, 1 material, 2 imagens incorporadas e 37 clips de animação.
+- Frontend agora carrega o modelo via GLTFLoader + SkeletonUtils, instancia clones independentes do esqueleto, mantém fallback procedural em caso de falha e seleciona clips carry/idle, jog, sprint, crouch e crouch_walk conforme estado de movimento.
+- Arma continua usando o sistema atual de armas e é anexada ao osso da mão direita; hitbox, colisão e movimentação continuam no sistema de jogo existente.
+- **Code Inspector:** script inline validado sintaticamente após a alteração; build/bundler não existe neste fluxo.
+- **3D Model Inspector:** GLB, rig, hierarquia, eixo +Y, frente +Z, 25 juntas, texturas e 37 animações conferidos estruturalmente. Orientação/escala final e encaixe da arma ainda dependem de teste visual em navegador.
+- **Graphics Master:** materiais e texturas incorporados; sem captura visual de iluminação/sombras.
+- **Performance Engineer:** modelo tem 3.816 triângulos conforme metadados do exportador; sem medição real de FPS/memória ou tempo de carregamento.
+- **Character Specialist:** SkeletonUtils para clones independentes; clips de movimento ligados ao estado de movimento. Retarget de poses de tiro/mira ainda não foi implementado.
+- **Gameplay Tester:** integração não altera colisão nem hitboxes; não foi possível executar partida no navegador nesta etapa.
+- **Network Engineer:** novos jogadores remotos também usam o modelo; sincronização de posição/rotação continua pelo protocolo existente; teste com dois clientes pendente.
+- **Security Auditor:** asset estático; nenhuma nova rota ou entrada de rede criada.
+- **UI/UX Inspector:** HUD e controles não foram alterados; validação visual responsiva pendente.
+- **QA Director:** alteração isolada em branch de recurso; sintaxe e estrutura do GLB verificadas. Teste visual, gameplay, multiplayer e FPS ainda pendentes antes de publicar na branch principal.
