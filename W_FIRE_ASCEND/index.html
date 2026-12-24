@@ -1309,9 +1309,9 @@ function loadGrenadeTemplate(){
  if(GRENADE_TEMPLATE||GRENADE_LOADING||!window.THREE?.GLTFLoader)return;
  GRENADE_LOADING=true;if(!glbLoader)glbLoader=new THREE.GLTFLoader();
  glbLoader.load('./assets/hand-grenade.glb',g=>{
-  GRENADE_TEMPLATE=g.scene;GRENADE_TEMPLATE.updateMatrixWorld(true);
-  const b=new THREE.Box3().setFromObject(GRENADE_TEMPLATE),sz=b.getSize(V3()),center=b.getCenter(V3()),max=Math.max(sz.x,sz.y,sz.z,.0001);
-  GRENADE_TEMPLATE.position.sub(center);GRENADE_TEMPLATE.scale.multiplyScalar(.24/max);
+  const source=g.scene;source.updateMatrixWorld(true);
+  const b=new THREE.Box3().setFromObject(source),sz=b.getSize(V3()),center=b.getCenter(V3()),max=Math.max(sz.x,sz.y,sz.z,.0001);
+  GRENADE_TEMPLATE=new THREE.Group();GRENADE_TEMPLATE.add(source);source.position.sub(center);source.scale.multiplyScalar(.24/max);
   GRENADE_TEMPLATE.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
   for(const n of nades){const replacement=GRENADE_TEMPLATE.clone(true);replacement.position.copy(n.p);fxGroup.remove(n.m);n.m=replacement;fxGroup.add(replacement);}
  },undefined,e=>{GRENADE_LOADING=false;console.warn('Falha ao carregar granada GLB; mantendo fallback.',e);});
