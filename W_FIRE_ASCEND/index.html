@@ -708,7 +708,7 @@ function prepareWeaponGLB(src,id){const model=src.clone(true);const box=new THRE
  model.position.sub(center);const target=(W[id]&&W[id].len)||.6;model.scale.multiplyScalar(target/Math.max(max,.0001));
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.needsUpdate=true;}}});return model;}
 function attachWeaponGLB(holder,id){const file=GLB_WEAPONS[id];if(!file||!window.THREE?.GLTFLoader)return;
- const apply=src=>{if(!holder||!holder.parent&&!holder.userData.keepForPreview)return;const flash=holder.userData.flash;while(holder.children.length)holder.remove(holder.children[0]);holder.add(prepareWeaponGLB(src,id));if(flash)holder.add(flash);holder.userData.flash=flash;holder.userData.glb=true;};
+ const apply=src=>{if(!holder)return;const flash=holder.userData.flash;while(holder.children.length)holder.remove(holder.children[0]);holder.add(prepareWeaponGLB(src,id));if(flash)holder.add(flash);holder.userData.flash=flash;holder.userData.glb=true;};
  if(GLB_CACHE[file]){apply(GLB_CACHE[file]);return;}(GLB_WAITERS[file]||(GLB_WAITERS[file]=[])).push(apply);
  if(!glbLoader)glbLoader=new THREE.GLTFLoader();glbLoader.load('./assets/models/'+file,g=>{GLB_CACHE[file]=g.scene;for(const fn of GLB_WAITERS[file]||[])fn(g.scene);delete GLB_WAITERS[file];},undefined,e=>console.warn('Falha ao carregar modelo 3D:',file,e));}
 function buildGun(id,col,hd){const g=buildGunProcedural(id,col,hd);attachWeaponGLB(g,id);return g;}
