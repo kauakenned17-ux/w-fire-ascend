@@ -446,7 +446,7 @@ export class GameRoom extends DurableObject {
     const mode=Object.hasOwn(MODES,d.mode)?d.mode:"tdm", rules=MODES[mode];
     let map=Object.hasOwn(MAPS,d.map)?d.map:rules.map; if(rules.map==="br")map="br";
     const now=Date.now();
-    this.match={id:crypto.randomUUID(),mode,map,diff:safeText(d.diff,16,"medium"),startedAt:now,round:1,roundLimit:d.roundLimit===30?30:15,roundWins:[0,0],scores:[0,0],kills:{},headshots:{},assists:{},deaths:{},damageLog:{},participants:{},taken:{},caps:[0,0],flags:rules.ctf?MAP_INFO[map].flags.map(h=>({home:h,pos:{...h},carrier:null,droppedAt:0})):null,lootPoints:makeLootPoints(map),zone:rules.br?newZone(MAP_INFO[map].size,rules.drop,now):null,
+    this.match={id:crypto.randomUUID(),mode,map,diff:safeText(d.diff,16,"medium"),startedAt:now,round:1,roundLimit:d.roundLimit===30?30:15,roundWins:[0,0],scores:[0,0],kills:{},headshots:{},assists:{},deaths:{},damageLog:{},participants:{},spawnPoints:{},dropStart:rules.drop?{x:-150,y:130,z:Math.random()*16-8}:null,taken:{},caps:[0,0],flags:rules.ctf?MAP_INFO[map].flags.map(h=>({home:h,pos:{...h},carrier:null,droppedAt:0})):null,lootPoints:makeLootPoints(map),zone:rules.br?newZone(MAP_INFO[map].size,rules.drop,now):null,
       phase:rules.rounds?"buy":"live",phaseUntil:rules.rounds?now+BUY_MS:now};
     const primary=["zip","bal9","sting","ar","dmr","burst","storm","breach","scatter","bolt","hawk"];
     const secondary=["pulse","hex","wasp"];
@@ -465,8 +465,9 @@ export class GameRoom extends DurableObject {
     }
     await this.saveBots();
     this.match={...this.match,endsAt:rules.rounds?0:now+rules.time*1000};
+    this.match.spawnPoints=Object.fromEntries(this.entries().map(({p:q},i)=>[q.id,q.isBot?q.position:(rules.drop?this.match.dropStart:this.botSpawn(map,q.team,i))]));
     for(const {ws:s,p:q} of this.entries()){
-      const botPosition=q.isBot?q.position:null;
+      const botPosition=this.match.spawnPoints[q.id]||null;
       const ids=q.isBot&&rules.rounds?["ar"]:selectedLoadout;
       Object.assign(q,freshState(),{
         money:4000,
@@ -490,15 +491,17 @@ export class GameRoom extends DurableObject {
     const now=Date.now(); if(now-p.lastStateAt<35)return;
     if(!this.match||d.life!==p.life)return; // estado antigo, de antes de morrer ou de trocar de round
     const pos=cleanPosition(d.position);if(!pos)return;
+    const expectedSpawn=this.match.spawnPoints?.[p.id];
     if(p.dead){
       const rules=MODES[this.match.mode];
       if(rules.nores||now<p.respawnAt-250)return;
+      if(expectedSpawn&&Math.hypot(pos.x-expectedSpawn.x,pos.y-expectedSpawn.y,pos.z-expectedSpawn.z)>3)return;
       p.dead=false;p.hp=MAX_HP;p.heals=0;p.armor=0;p.helmet=false;p.nades=[];p.utils=MODES[this.match.mode].rounds?{frag:0,smoke:0,flash:0}:{frag:2,smoke:1,flash:1};p.thrown=0;p.position=null;
-      this.broadcast({type:"respawn",playerId:p.id},ws);
-    }
+      this.broadcast({type:"respawn",playerId:p.id,position:expectedSpawn||pos},ws);
+    }else if(!p.position&&expectedSpawn&&Math.hypot(pos.x-expectedSpawn.x,pos.y-expectedSpawn.y,pos.z-expectedSpawn.z)>3)return;
     const mapSize=MAP_INFO[this.match.map]?.size||100;
     if(Math.abs(pos.x)>mapSize*.9||Math.abs(pos.z)>mapSize*.9||pos.y< -3||pos.y>160)return;
-    if(p.position){const elapsed=Math.max(.035,Math.min(2,(now-p.lastStateAt)/1000));if(Math.hypot(pos.x-p.position.x,pos.y-p.position.y,pos.z-p.position.z)>16*elapsed+.9)return;}
+    if(p.position){const elapsed=Math.max(.035,Math.min(2,(now-p.lastStateAt)/1000)),maxSpeed=MODES[this.match.mode].drop?32:MODES[this.match.mode].br?22:16;if(Math.hypot(pos.x-p.position.x,pos.y-p.position.y,pos.z-p.position.z)>maxSpeed*elapsed+.9)return;}
     p.lastStateAt=now;p.position=pos;p.h=Number(d.h)<1.4?1.05:1.7;p.w=Object.hasOwn(WEAPONS,d.w)?d.w:"karambit";
     p.rotation={y:finite(d.rotation?.y,0,-Math.PI*4,Math.PI*4),p:finite(d.rotation?.p,0,-1.6,1.6)};ws.serializeAttachment(p);
     this.broadcast({type:"state",playerId:p.id,team:p.team,position:pos,rotation:p.rotation,h:p.h,w:p.w,moving:!!d.moving},ws);
