@@ -137,6 +137,22 @@ async function handleAuth(request,env,url){
   }
   return authJson({error:"Não foi possível concluir a abertura. Tente novamente."},409);
  }
+ if(route==="/auth/case/recover"&&method==="POST"){
+  const user=await authUser(request,db);if(!user)return authJson({error:"Sessão inválida."},401);
+  const row=await db.prepare("SELECT profile_json FROM users WHERE id=?").bind(user.id).first();
+  let profile={};try{profile=JSON.parse(row?.profile_json||"{}");}catch(e){}
+  const pending=CASE_SKINS.find(x=>x.id===profile.pendingWeaponCaseReward);
+  if(!pending)return authJson({ok:true,recovered:false,profile});
+  if(!Array.isArray(profile.weaponSkins))profile.weaponSkins=[];
+  if(!profile.weaponSkinEquipped||typeof profile.weaponSkinEquipped!=="object")profile.weaponSkinEquipped={};
+  const duplicate=profile.weaponSkins.includes(pending.id);
+  if(duplicate)profile.coins=Math.max(0,Number(profile.coins)||0)+60;
+  else{profile.weaponSkins.push(pending.id);profile.weaponSkinEquipped[pending.weapon]=pending.id;}
+  delete profile.pendingWeaponCaseReward;
+  const saved=await db.prepare("UPDATE users SET profile_json=? WHERE id=? AND profile_json=?").bind(JSON.stringify(profile),user.id,row.profile_json).run();
+  if(!(saved.meta?.changes>0))return authJson({error:"Não foi possível recuperar a recompensa."},409);
+  return authJson({ok:true,recovered:true,duplicate,profile});
+ }
  if(route==="/auth/profile"&&method==="POST"){
   const user=await authUser(request,db);if(!user)return authJson({error:"Entre na sua conta novamente."},401);
   const b=await authBody(request);if(!b||!b.profile||typeof b.profile!=="object"||Array.isArray(b.profile))return authJson({error:"Perfil inválido."},400);
