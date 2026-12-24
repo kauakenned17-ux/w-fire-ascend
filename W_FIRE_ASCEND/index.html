@@ -1023,12 +1023,8 @@ const knife=()=>({id:'karambit',mag:1,res:9999});
 const gunItem=(id,res)=>({id,mag:W[id].mag,res:res??W[id].res});
 function groundMesh(id){const g=new THREE.Group(),gun=buildGun(id,CAT.skin.default?CAT.skin.default.c:0x8a93a3,false);gun.traverse(o=>{if(o.isMesh)o.castShadow=false;});gun.scale.setScalar(1.5);gun.position.y=.3;g.add(gun);
  const ring=new THREE.Mesh(new THREE.RingGeometry(.5,.6,24),new THREE.MeshBasicMaterial({color:0xffc940,transparent:true,opacity:.7,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.04;g.add(ring);mapGroup.add(g);return g;}
-/* armas espalhadas perto de cada nascimento e pelo mapa; iguais para todos online */
-function spawnGroundWeapons(){const m=M.mode;if(m.rounds||m.br)return;const rr=mulberry(hash(multiMatchActive&&netMatch?netMatch.id:M.mapId+Date.now()));
- const list=['ar','zip','breach','ar','dmr','bal9','burst','pulse','sting','scatter','hawk','storm','wasp','bolt','hex'];let n=0;
- const put=(x,y,z)=>{const id=list[n++%list.length],mesh=groundMesh(id);mesh.position.set(x,y,z);pickups.push({m:mesh,heal:false,w:id,y,back:0,ground:true});};
- if(m.t==='team')for(let t=0;t<2;t++)for(const p of map.spawns[t].slice(0,4))put(p.x+(rr()-.5),p.y||0,p.z+(p.z>0?-1.8:1.8));
- const c=map.ffa;for(let i=0;i<Math.min(20,c.length);i++){const p=c[(i*2+1)%c.length];put(p.x+(rr()-.5),p.y||0,p.z+(rr()-.5));}}
+/* Armas não ficam mais espalhadas pelo chão: loadout e loja controlam o arsenal. */
+function spawnGroundWeapons(){return;}
 function nearGun(){const e=me;let best=null,bd=2.2;const see=(x,y,z,o)=>{const d=Math.hypot(e.pos.x-x,e.pos.z-z);if(Math.abs(e.pos.y-y)<2.2&&d<bd){bd=d;best=o;}};
  for(const p of pickups)if(!p.got&&!p.heal)see(p.m.position.x,p.y||0,p.m.position.z,{id:p.w,p});
  for(const d of droppedWeapons)see(d.pos.x,d.pos.y,d.pos.z,{id:d.id,d});return best;}
@@ -1142,9 +1138,9 @@ function damage(v,amt,a,head,wid){if(v.dead||M.over||v.air)return;if(v.protect>0
  if(a&&a.isMe&&v!==a){hitmark(head,v.hp<=0);if(v.hp>0)sfx.hit(head);}
  if(v.isBot&&a&&v.ai){v.ai.tgt=a.dead?null:a;v.ai.seeT=3;}
  if(v.hp<=0)killEnt(v,a,head,wid);}
-function dropWeapon(e){const held=e.inv&&e.inv[e.slot];if(multiMatchActive||!held||!W[held.id]||W[held.id].melee)return;const id=held.id,pos=e.pos.clone();const mesh=groundMesh(id);mesh.position.set(pos.x,pos.y+.05,pos.z);mesh.rotation.y=e.yaw||0;droppedWeapons.push({id,mag:held.mag,res:held.res,mesh,pos:pos.clone()});}
+function dropWeapon(e){return;}
 function updateDroppedWeapons(dt){for(let i=droppedWeapons.length-1;i>=0;i--){const d=droppedWeapons[i];d.mesh.rotation.y+=dt*.8;d.mesh.position.y=d.pos.y+.12+Math.sin(now*3+i)*.06;for(const e of ents){if(e.isMe||e.dead||e.air||Math.abs(e.pos.y-d.pos.y)>2.2||Math.hypot(e.pos.x-d.pos.x,e.pos.z-d.pos.z)>1.35)continue;e.inv[1]={id:d.id,mag:d.mag,res:d.res};e.slot=1;e.armT=0;e.reload=0;e.equipT=.3;if(e.isMe){buildVM();msg('ARMA RECOLHIDA: '+W[d.id].n,1.4);}else rebuildGun(e);mapGroup.remove(d.mesh);droppedWeapons.splice(i,1);sfx.swap();break;}}}
-function killEnt(v,a,head,wid){if(v.isMe&&!v.dead&&multiMatchActive&&!netDeath){netSend({type:'died',life:netLife});netLife++;}if(!v.dead){dropWeapon(v);if(v.isMe)msg('ARMA DERRUBADA — ela ficará no mapa até o fim da partida',2.2);}v.dead=true;v.hp=0;v.deaths++;if(M.mode.rounds)v.roundDeaths=(v.roundDeaths||0)+1;v.deathT=0;v.respT=M.mode.nores?0:3;v.reload=0;
+function killEnt(v,a,head,wid){if(v.isMe&&!v.dead&&multiMatchActive&&!netDeath){netSend({type:'died',life:netLife});netLife++;}if(!v.dead){dropWeapon(v);if(v.isMe)msg('VOCÊ FOI ELIMINADO',1.5);}v.dead=true;v.hp=0;v.deaths++;if(M.mode.rounds)v.roundDeaths=(v.roundDeaths||0)+1;v.deathT=0;v.respT=M.mode.nores?0:3;v.reload=0;
  if(v.carry>=0){const f=flags[v.carry];f.carrier=null;f.pos.copy(v.pos);f.drop=15;v.carry=-1;}
  killFx(v);
  if(a&&a!==v){a.kills++;if(M.mode.rounds){a.roundKills=(a.roundKills||0)+1;if(a.isMe)M.roundKills++;}if(head){a.hsK++;if(M.mode.rounds)a.roundHS=(a.roundHS||0)+1;}if(M.mode.t==='team')M.tscore[a.team]++;a.score++;
@@ -1423,7 +1419,7 @@ function setPause(v){if(state!=='play')return;paused=v;pausedInput=v;const p=$('
 function selectWeaponSlot(e,index){if(!e||!Array.isArray(e.inv)||index<0||index>=e.inv.length||!e.inv[index]||e.slot===index)return;e.slot=index;e.reload=0;e.equipT=.35;e.burst=0;e.ads=false;inspT=0;if(e.isMe){sfx.swap();buildVM();}}
 addEventListener('keydown',ev=>{if(remap){ev.preventDefault();if(ev.code!=='Escape'){for(const k in S.keys)if(k!==remap&&S.keys[k]===ev.code)S.keys[k]=S.keys[remap];S.keys[remap]=ev.code;saveS();}remap=null;if(curPage==='settings')page('settings',ingame);return;}
  if(ev.code==='F2'&&state==='play'&&isOwner()){ev.preventDefault();admOpen();return;}if(state!=='play'){return;}if(ev.code==='Escape'){if(!locked||paused)setPause(!paused);return;}if(paused)return;
- if(/^(Digit|Numpad)[123]$/.test(ev.code)){ev.preventDefault();selectWeaponSlot(me,Number(ev.code.slice(-1))-1);return;}
+ if(/^(Digit|Numpad)[123]$/.test(ev.code)){ev.preventDefault();const keySlot=Number(ev.code.slice(-1));selectWeaponSlot(me,keySlot===1?1:keySlot===2?2:0);return;}
  const a=kmap()[ev.code];if(ev.code==='Tab'||a==='score'){ev.preventDefault();sbShow(true);return;}if(!a)return;ev.preventDefault();
  if(a==='fwd')inp.f=1;else if(a==='back')inp.b=1;else if(a==='left')inp.l=1;else if(a==='right')inp.r=1;else if(a==='jump'){inp.jump=true;}
  else if(a==='crouch'){if(!ev.repeat)slideReq=1;inp.crouch=true;}else if(a==='sprint')inp.sprint=true;
