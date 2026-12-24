@@ -28,3 +28,5 @@ Estas especialidades devem ser aplicadas em toda alteração do projeto. São ch
 - Espera artificial de matchmaking local reduzida.
 - Perfil gráfico mais leve e limites adaptativos para hardware modesto.
 - Validação realizada: sintaxe do script principal conferida; publicação do Worker multiplayer confirmada. Testes visuais, FPS real no PC e partida com dois clientes ainda precisam de validação no navegador.
+
+- Configuração de build watch do Cloudflare Pages ajustada para observar `W_FIRE_ASCEND/*`, incluindo subpastas do jogo.
