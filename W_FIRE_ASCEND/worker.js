@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 
 const CORS = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization"};
 
-const AUTH_ITERATIONS=120000, SESSION_MS=30*24*60*60*1000;
+const AUTH_ITERATIONS=100000, SESSION_MS=30*24*60*60*1000;
 const authJson=(data,status=200)=>Response.json(data,{status,headers:CORS});
 const hexOf=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
 const bytesHex=b=>Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
