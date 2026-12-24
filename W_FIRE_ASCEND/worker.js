@@ -250,11 +250,11 @@ export class GameRoom extends DurableObject {
     if(p.dead){
       const rules=MODES[this.match.mode];
       if(rules.nores||now<p.respawnAt-250)return;
-      p.dead=false;p.hp=MAX_HP;p.heals=0;p.armor=0;p.helmet=false;p.nades=[];p.thrown=0;p.position=null;
+      p.dead=false;p.hp=MAX_HP;p.heals=0;p.armor=0;p.helmet=false;p.nades=[];p.utils=MODES[this.match.mode].rounds?{frag:0,smoke:0,flash:0}:{frag:2,smoke:1,flash:1};p.thrown=0;p.position=null;
       this.broadcast({type:"respawn",playerId:p.id},ws);
     }
     const mapSize=MAP_INFO[this.match.map]?.size||100;
-    if(Math.abs(pos.x)>mapSize*.55||Math.abs(pos.z)>mapSize*.55||pos.y< -3||pos.y>40)return;
+    if(Math.abs(pos.x)>mapSize*.9||Math.abs(pos.z)>mapSize*.9||pos.y< -3||pos.y>160)return;
     if(p.position){const elapsed=Math.max(.035,Math.min(2,(now-p.lastStateAt)/1000));if(Math.hypot(pos.x-p.position.x,pos.y-p.position.y,pos.z-p.position.z)>16*elapsed+.9)return;}
     p.lastStateAt=now;p.position=pos;p.h=Number(d.h)<1.4?1.05:1.7;p.w=Object.hasOwn(WEAPONS,d.w)?d.w:"karambit";
     p.rotation={y:finite(d.rotation?.y,0,-Math.PI*4,Math.PI*4),p:finite(d.rotation?.p,0,-1.6,1.6)};ws.serializeAttachment(p);
