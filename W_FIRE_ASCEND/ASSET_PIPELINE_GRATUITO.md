@@ -41,7 +41,7 @@ Use [Blender](https://www.blender.org/) (gratuito e open source):
 - `assets/asset-manifest.json` — inventário dos assets e status de integração.
 
 ## Limites técnicos importantes
-O jogo atual usa Three.js antigo empacotado localmente e ainda não inclui GLTFLoader nem modelos externos. Por isso, esta entrega prepara a organização e melhora o material PBR procedural, mas **não finge que modelos GLB já estão integrados**. A integração de cada modelo exige adicionar um loader compatível, validar escala/orientação, colisão, desempenho e fallback antes de substituir a geometria atual.
+O jogo usa Three.js empacotado localmente e GLTFLoader/SkeletonUtils compatíveis carregados pelo frontend. O Soldier rigado já está integrado como personagem 3D com fallback procedural; as armas GLB existentes também usam o loader. Cada modelo ainda exige validação visual de escala/orientação, colisão, desempenho e comportamento no navegador antes de ser considerado totalmente aprovado.
 
 O PC de desenvolvimento é modesto: manter poucos materiais, texturas pequenas, sombras configuráveis e modelos com baixo número de triângulos. A geração TRELLIS.2 local não é recomendada nesse hardware; use a demonstração hospedada se estiver disponível.
 
