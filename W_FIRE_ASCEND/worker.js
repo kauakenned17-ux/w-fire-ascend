@@ -350,7 +350,7 @@ export class GameRoom extends DurableObject {
       const p=entry.ws.deserializeAttachment();if(!p)continue;
       if(p.dead){
         if(rules.nores||now<(p.respawnAt||0))continue;
-        p.dead=false;p.hp=MAX_HP;p.heals=0;p.armor=0;p.helmet=false;p.nades=[];p.thrown=0;p.utils={frag:1,smoke:0,flash:0};p.position=this.botSpawn(m.map,p.team);p.reloadUntil=0;
+        p.dead=false;p.hp=MAX_HP;p.heals=0;p.armor=0;p.helmet=false;p.nades=[];p.thrown=0;p.utils={frag:1,smoke:0,flash:0};resetPlayerAmmo(p);p.position=this.botSpawn(m.map,p.team);
       }
       if(!p.position)p.position=this.botSpawn(m.map,p.team);
       const targets=this.entries(entry.ws).filter(e=>!e.p.dead&&e.p.position&&(e.p.isBot||e.p.lastStateAt>0)&&(rules.t==="ffa"||e.p.team!==p.team));
@@ -500,7 +500,7 @@ export class GameRoom extends DurableObject {
       const rules=MODES[this.match.mode];
       if(rules.nores||now<p.respawnAt-250)return;
       if(expectedSpawn&&Math.hypot(pos.x-expectedSpawn.x,pos.y-expectedSpawn.y,pos.z-expectedSpawn.z)>3)return;
-      p.dead=false;p.hp=MAX_HP;p.heals=0;p.armor=0;p.helmet=false;p.nades=[];p.utils=MODES[this.match.mode].rounds?{frag:0,smoke:0,flash:0}:{frag:2,smoke:1,flash:1};p.thrown=0;p.position=null;
+      p.dead=false;p.hp=MAX_HP;p.heals=0;p.armor=0;p.helmet=false;p.nades=[];p.utils=MODES[this.match.mode].rounds?{frag:0,smoke:0,flash:0}:{frag:2,smoke:1,flash:1};p.thrown=0;resetPlayerAmmo(p);p.position=null;
       this.broadcast({type:"respawn",playerId:p.id,position:expectedSpawn||pos},ws);
     }else if(!p.position&&expectedSpawn&&Math.hypot(pos.x-expectedSpawn.x,pos.y-expectedSpawn.y,pos.z-expectedSpawn.z)>3)return;
     const mapSize=MAP_INFO[this.match.map]?.size||100,positionLimit=MODES[this.match.mode].drop?180:mapSize*.9,height=Number(d.h)<1.4?1.05:1.7;
@@ -831,6 +831,7 @@ function makeLootPoints(mapId){
 function newZone(size,drop,now){return{start:now+500,wait:drop?25:55,r0:size*.75,c:{x:Math.random()*40-20,z:Math.random()*40-20},off:Array.from({length:12},()=>[Math.random()*2-1,Math.random()*2-1])}}
 function zoneAt(z,t){let cx=z.c.x,cz=z.c.z,r=z.r0,phase=0,left=t-z.wait;while(left>0&&phase<z.off.length){const to=Math.max(8,r*.58),nx=cx+z.off[phase][0]*to*.3,nz=cz+z.off[phase][1]*to*.3;if(left<20){const k=left/20;return{x:cx+(nx-cx)*k,z:cz+(nz-cz)*k,r:r+(to-r)*k,phase}}left-=20;cx=nx;cz=nz;r=to;phase++;left-=Math.max(12,24-phase*3);}return{x:cx,z:cz,r,phase}}
 function freshState(){return{lastStateAt:0,lastFireAt:0,reloadUntil:0,ammo:{},zoneAt:0,armor:0,helmet:false,nades:[],utils:{frag:0,smoke:0,flash:0},thrown:0,w:'karambit',position:null,rotation:{y:0,p:0},h:1.7,hp:MAX_HP,dead:false,life:0,heals:0,respawnAt:0}}
+function resetPlayerAmmo(p){p.ammo=Object.fromEntries((p.ownedWeapons||[]).filter(id=>WEAPONS[id]).map(id=>[id,{mag:WEAPONS[id][6],res:WEAPONS[id][7]}]));p.reloadUntil=0;}
 function rayBox(o,d,b){let t0=0,t1=Infinity;const O=[o.x,o.y,o.z],D=[d.x,d.y,d.z];for(let i=0;i<3;i++){if(Math.abs(D[i])<1e-9){if(O[i]<b[i]||O[i]>b[i+3])return -1;continue;}let a=(b[i]-O[i])/D[i],c=(b[i+3]-O[i])/D[i];if(a>c){const s=a;a=c;c=s;}if(a>t0)t0=a;if(c<t1)t1=c;if(t0>t1)return -1;}return t0}
 function finite(v,f,min,max){const n=Number(v);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):f}
 function cleanPosition(v){if(!v||typeof v!=="object")return null;const x=Number(v.x),y=Number(v.y),z=Number(v.z);if(![x,y,z].every(Number.isFinite))return null;return{x:Math.max(-1000,Math.min(1000,x)),y:Math.max(-100,Math.min(300,y)),z:Math.max(-1000,Math.min(1000,z))}}
