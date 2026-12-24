@@ -703,7 +703,7 @@ const GLB_WEAPONS={ar:'m4a1.glb',dmr:'scar-l_assault_rifle_lowpoly_game_ready_3d
 // Cada arquivo foi inspecionado pelo seu bounding box e estrutura GLTF.
 // A direção do cano/lâmina não é igual em todos: não aplicar uma rotação global.
 const GLB_ORIENTATION={
- ar:{axis:'x',angle:Math.PI/2},       // M4A1: cano no +X -> frente da câmera (-Z)
+ ar:{axis:'x',angle:Math.PI/2,flipY:false}, // M4A1: +X alinhado diretamente à frente (-Z)
  dmr:{axis:'x',angle:Math.PI/2},      // SCAR-L: eixo longitudinal X
  zip:{axis:'z',angle:Math.PI},        // Beretta PMX: eixo longitudinal Z
  storm:{axis:'x',angle:-Math.PI/2},   // AK: nó "Front" está no -X
@@ -716,9 +716,8 @@ function prepareWeaponGLB(src,id){const model=src.clone(true);
  if(orient.axis==='x')model.rotation.y+=orient.angle;
  else if(orient.axis==='y')model.rotation.x+=orient.angle;
  else model.rotation.y+=orient.angle;
- // Os cinco arquivos importados estavam com a ponta funcional voltada para o jogador.
- // A meia-volta corrige a direção sem alterar o eixo longitudinal já alinhado.
- model.rotation.y+=Math.PI;
+ // A correção de sentido é individual por modelo; não aplicar meia-volta global.
+ if(orient.flipY!==false)model.rotation.y+=Math.PI;
  model.updateMatrixWorld(true);const fitted=new THREE.Box3().setFromObject(model),fsize=fitted.getSize(V3()),fcenter=fitted.getCenter(V3());
  model.position.sub(fcenter);const target=(W[id]&&W[id].len)||.6;model.scale.multiplyScalar(target/Math.max(fsize.x,fsize.y,fsize.z,.0001));
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.needsUpdate=true;}}});return model;}
