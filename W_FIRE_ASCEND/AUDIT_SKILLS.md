@@ -113,4 +113,7 @@ Estas especialidades devem ser aplicadas em toda alteração do projeto. São ch
 - **Network Engineer:** novos jogadores remotos também usam o modelo; sincronização de posição/rotação continua pelo protocolo existente; teste com dois clientes pendente.
 - **Security Auditor:** asset estático; nenhuma nova rota ou entrada de rede criada.
 - **UI/UX Inspector:** HUD e controles não foram alterados; validação visual responsiva pendente.
-- **QA Director:** alteração isolada em branch de recurso; sintaxe e estrutura do GLB verificadas. Teste visual, gameplay, multiplayer e FPS ainda pendentes antes de publicar na branch principal.
+- **QA Director:** integração enviada à branch main e deployment de produção do Pages concluído com status success em 24/12/2026. Sintaxe inline e estrutura do GLB verificadas. Teste visual no navegador, gameplay real, multiplayer com dois clientes e FPS/memória ainda pendentes.
+
+
+- **Publicação:** commit `2ddd2db936200cebff4745e44ad6bc06cb766274` publicado no projeto Pages `wfire`; deployment de produção `d32a7750-b615-4c13-96d4-e2a66f63ec22` finalizou com status `success`. O endereço fixo `https://wfire.pages.dev` foi mantido.
