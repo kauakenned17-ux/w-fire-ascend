@@ -329,6 +329,7 @@ select,input[type=text],input[type=color]{border-radius:8px;background:var(--p2)
 
 <script src="./W Fire FPS_files/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script>
 (function(){
 'use strict';
@@ -860,6 +861,23 @@ const GLB_ORIENTATION={
  karambit:{axis:'z',angle:Math.PI}    // Karambit: eixo longitudinal Z
 };
 const GLB_CACHE={},GLB_WAITERS={};let glbLoader=null;
+let SOLDIER_TEMPLATE=null,SOLDIER_ANIMS=[],soldierLoadStarted=false;
+function loadSoldierTemplate(){
+ if(soldierLoadStarted||!window.THREE?.GLTFLoader||!THREE.SkeletonUtils?.clone)return;
+ soldierLoadStarted=true;if(!glbLoader)glbLoader=new THREE.GLTFLoader();
+ glbLoader.load('./assets/models/soldier_nx77rt.glb',g=>{
+  SOLDIER_TEMPLATE=g.scene;SOLDIER_ANIMS=g.animations||[];
+  for(const e of ents||[])if(e.mesh)replaceEntityWithSoldier(e);
+  if(typeof remoteAvatars!=='undefined')for(const a of remoteAvatars.values())replaceRemoteWithSoldier(a);
+  console.info('Soldier GLB carregado:',SOLDIER_ANIMS.length,'animações');
+ },undefined,e=>{soldierLoadStarted=false;console.warn('Falha ao carregar Soldier GLB; mantendo personagem procedural.',e);});
+}
+function setSoldierAction(ud,name){
+ if(!ud?.mixer||!ud.actions)return;
+ const next=ud.actions[name]||ud.actions.carry||ud.actions.idle;if(!next)return;
+ if(ud.currentAction===next)return;
+ const prev=ud.currentAction;ud.currentAction=next;next.reset().fadeIn(.2).play();if(prev)prev.fadeOut(.2);
+}
 function prepareWeaponGLB(src,id){const model=src.clone(true);
  const orient=GLB_ORIENTATION[id]||{axis:'z',angle:0};
  // Primeiro alinha o eixo longitudinal do arquivo com o eixo de profundidade da câmera.
@@ -1026,13 +1044,42 @@ function buildCharMC(col,acc,wid,skin){const g=new THREE.Group(),legs=[];
  const gun=buildGun(wid,skin||acc);gun.position.set(0,-.6,0);gun.rotation.x=-Math.PI/2;armR.add(gun);
  const mark=new THREE.Mesh(new THREE.OctahedronGeometry(.11),new THREE.MeshBasicMaterial({color:col,depthTest:false,transparent:true,fog:false}));mark.position.y=2.15;mark.renderOrder=997;mark.visible=false;g.add(mark);
  g.userData={legs,gun,armL,armR,head:hp,mark,gunPos:V3(0,-.6,0),gunRot:new THREE.Euler(-Math.PI/2,0,0)};return g;}
-function buildChar(col,acc,wid,skin){if(S.style==='rivals'){const prev=S.style;S.style='mc';const g=buildCharMC(col,acc,wid,skin);S.style=prev;g.scale.set(1.06,1.02,1.06);if(g.userData.head)g.userData.head.scale.set(1.14,1.12,1.14);return g;}return buildCharMC(col,acc,wid,skin);const g=new THREE.Group(),legs=[];
- for(const s of[-1,1]){const pv=new THREE.Group();pv.position.set(s*.14,.72,0);g.add(pv);mk(.29,.72,.31,0x2a3350,0,-.36,0,pv);mk(.32,.15,.4,0x15181f,0,-.66,-.04,pv);legs.push(pv);}
- mk(.72,.62,.42,col,0,1.03,0,g);mk(.64,.12,.38,acc,0,.75,0,g);mk(.46,.44,.44,0xf6c9a0,0,1.56,0,g);mk(.48,.1,.06,acc,0,1.6,-.22,g);
- mk(.52,.2,.52,col,0,1.77,0,g);mk(.46,.16,.2,0x3a2a22,0,1.6,.2,g);mk(.08,.1,.03,0x1b1b22,-.11,1.5,-.23,g);mk(.08,.1,.03,0x1b1b22,.11,1.5,-.23,g);mk(.54,.05,.54,0x20263a,0,1.68,0,g);mk(.34,.08,.05,0x35e0ff,0,1.62,-.23,g,false,true);
- mk(.66,.4,.4,0x2a3350,0,1.12,0,g);mk(.4,.5,.18,0x20263a,0,1.05,.27,g);mk(.1,.12,.06,acc,.2,1.2,-.22,g);mk(.1,.12,.06,acc,-.2,1.2,-.22,g);
- mk(.21,.56,.23,col,-.46,1.0,0,g);mk(.21,.5,.23,col,.46,1.05,-.15,g);mk(.15,.15,.15,0xf6c9a0,-.46,.7,0,g);mk(.15,.15,.15,0xf6c9a0,.46,.82,-.3,g);
- const gun=buildGun(wid,skin||acc);gun.position.set(.3,1.05,-.3);g.add(gun);g.userData={legs,gun};return g;}
+function buildSoldierChar(col,acc,wid,skin){
+ const g=new THREE.Group(),rig=THREE.SkeletonUtils.clone(SOLDIER_TEMPLATE);
+ rig.rotation.y=Math.PI;rig.scale.setScalar(.9);g.add(rig);
+ const mixer=new THREE.AnimationMixer(rig),actions={};
+ for(const clip of SOLDIER_ANIMS){const key=clip.name.toLowerCase().replace(/[^a-z0-9_]+/g,'_');actions[key]=mixer.clipAction(clip);}
+ const hand=rig.getObjectByName('mixamorig:RightHand')||rig.getObjectByName('hand_R')||rig;
+ const gun=buildGun(wid,skin||acc);gun.position.set(0,0,-.025);gun.rotation.set(-Math.PI/2,0,Math.PI/2);gun.scale.setScalar(.82);hand.add(gun);
+ const mark=new THREE.Mesh(new THREE.OctahedronGeometry(.11),new THREE.MeshBasicMaterial({color:col,depthTest:false,transparent:true,fog:false}));
+ mark.position.y=2.12;mark.renderOrder=997;mark.visible=false;g.add(mark);
+ const ud={gun,gunPos:gun.position.clone(),gunRot:gun.rotation.clone(),mixer,actions,currentAction:null,mark,rig,hand};
+ setSoldierAction(ud,'carry');return g.userData=ud,g;
+}
+function replaceEntityWithSoldier(e){
+ if(!SOLDIER_TEMPLATE||!e?.mesh)return;
+ const old=e.mesh,visible=old.visible,pos=old.position.clone(),rot=old.rotation.clone(),scale=old.scale.clone(),espVisible=old.userData.esp?.visible;
+ const mesh=buildChar(teamCol(e.team),0xffffff,e.inv?.[e.slot]?.id||'pulse',e.isMe?CAT.skin[P.eq.skin].c:teamCol(e.team));
+ mesh.traverse(o=>{if(o.isMesh)o.castShadow=!e.isMe;});
+ if(old.userData.esp){const esp=new THREE.Mesh(new THREE.BoxGeometry(.9,1.9,.9),new THREE.MeshBasicMaterial({color:0xff3050,wireframe:true,depthTest:false,transparent:true,fog:false}));esp.position.y=.95;esp.renderOrder=998;esp.visible=!!espVisible;mesh.add(esp);mesh.userData.esp=esp;}
+ if(mesh.userData.mark)mesh.userData.mark.visible=!!old.userData.mark?.visible;
+ mesh.position.copy(pos);mesh.rotation.copy(rot);mesh.scale.copy(scale);mesh.visible=visible;
+ if(!e.isMe)scene.remove(old);e.mesh=mesh;if(!e.isMe)scene.add(mesh);
+ if(e.inv?.length)rebuildGun(e);
+}
+function replaceRemoteWithSoldier(a){
+ if(!SOLDIER_TEMPLATE||!a?.mesh)return;
+ const old=a.mesh,mesh=buildChar(teamCol(a.team||1),0xffffff,a.w||'pulse');
+ mesh.position.copy(old.position);mesh.rotation.copy(old.rotation);mesh.scale.copy(old.scale);mesh.visible=old.visible;
+ if(mesh.userData.mark)mesh.userData.mark.visible=!!old.userData.mark?.visible;
+ scene.remove(old);scene.add(mesh);a.mesh=mesh;
+ if(a.w)rebuildGun({mesh,inv:[{id:a.w}],slot:0,team:a.team||1,isMe:false});
+}
+function buildChar(col,acc,wid,skin){
+ if(SOLDIER_TEMPLATE)return buildSoldierChar(col,acc,wid,skin);
+ if(S.style==='rivals'){const prev=S.style;S.style='mc';const g=buildCharMC(col,acc,wid,skin);S.style=prev;g.scale.set(1.06,1.02,1.06);if(g.userData.head)g.userData.head.scale.set(1.14,1.12,1.14);return g;}
+ return buildCharMC(col,acc,wid,skin);
+}
 
 /* ================= ENTITIES ================= */
 let nextId=1;const NAMES=['Rex','Vex','Nova','Kilo','Zed','Blitz','Echo','Mako','Rune','Jett','Onyx','Sable','Pixel','Volt','Atlas','Drift','Lynx','Cobra','Fenix','Hawk'];
@@ -1548,12 +1595,19 @@ function admAct(a){if(!isOwner())return;if(a==='reset'){S.adm=Object.assign({},d
 function admTarget(e){const o=eyeOf(e),f=dirOf(e.yaw,e.pitch),lim=Math.cos((S.adm.assist||40)*Math.PI/180);let best=null,bd=-2;
  for(const t of ents){if(t.dead||t.air||!enemy(e,t))continue;const tp=V3(t.pos.x,t.pos.y+(S.adm.head?t.h-.2:t.h*.6),t.pos.z),d=tp.clone().sub(o),L=d.length();if(L<.5)continue;d.divideScalar(L);const c=d.dot(f);if(c<lim||c<=bd)continue;if(!los(e,t))continue;bd=c;best=tp;}return best;}
 function animChar(e,dt){const ud=e.mesh.userData,mv=Math.hypot(e.vx,e.vz),sp=Math.min(1,mv/6.5);e.ph=(e.ph||0)+mv*dt*1.7;const sw=Math.sin(e.ph)*sp*.95;
- ud.legs[0].rotation.x=sw;ud.legs[1].rotation.x=-sw;
+ if(ud.mixer){
+  const clip=e.crouch?(mv>.25?'crouch_walk':'crouch'):(mv>5.2?'sprint':mv>1.25?'jog':'carry');
+  setSoldierAction(ud,clip);ud.mixer.update(dt);
+  if(ud.gun)ud.gun.rotation.x=(ud.gunRot?.x||0)+clamp(e.pitch,-.8,.8)*.35;
+ }else{
+  ud.legs[0].rotation.x=sw;ud.legs[1].rotation.x=-sw;
+  if(ud.armR){const hit=Math.max(0,.15-(now-(e.hitT||-9))),rc=Math.max(0,.12-(now-(e.firedT||-9))),fight=now-(e.firedT||-9)<2.5||(e.ai&&e.ai.tgt);
+   ud.armR.rotation.x=1.45+e.pitch+rc*1.2+Math.sin(e.ph*2)*sp*.04;ud.armL.rotation.x=fight?1.3+e.pitch:-sw*.9;ud.head.rotation.x=clamp(e.pitch,-.9,.9)*.8+hit*2.2;}
+  else if(ud.gun)ud.gun.rotation.x=e.pitch;
+ }
  if(ud.esp)ud.esp.visible=!!S.adm.esp&&!e.dead&&enemy(me,e);
  if(ud.mark){ud.mark.visible=!e.dead&&!e.isMe&&M.mode.t==='team'&&!enemy(me,e);ud.mark.rotation.y+=dt*2;}
- if(ud.armR){const hit=Math.max(0,.15-(now-(e.hitT||-9))),rc=Math.max(0,.12-(now-(e.firedT||-9))),fight=now-(e.firedT||-9)<2.5||(e.ai&&e.ai.tgt);
-  ud.armR.rotation.x=1.45+e.pitch+rc*1.2+Math.sin(e.ph*2)*sp*.04;ud.armL.rotation.x=fight?1.3+e.pitch:-sw*.9;ud.head.rotation.x=clamp(e.pitch,-.9,.9)*.8+hit*2.2;}
- else ud.gun.rotation.x=e.pitch;}
+}
 
 /* ================= MAIN LOOP ================= */
 let lastT=0,accFps=0,cntFps=0,menuA=0;
@@ -1741,7 +1795,7 @@ $('#authSubmit').addEventListener('click',authSubmit);
 $('#authContinue').addEventListener('click',()=>{$('#accountGate').hidden=true;page('play');renderNav();});
 $('#authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')authSubmit();});
 authInit();
-if(initGL()){buildMap('arena');rollMissions();saveP();page('play');
+if(initGL()){loadSoldierTemplate();buildMap('arena');rollMissions();saveP();page('play');
  if(!P.tut){P.tut=true;saveP();}
  addEventListener('pointerdown',()=>initAudio(),{once:true});
  addEventListener('keydown',()=>initAudio(),{once:true});
