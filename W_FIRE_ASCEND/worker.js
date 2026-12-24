@@ -377,8 +377,10 @@ export class GameRoom extends DurableObject {
   async startMatch(ws,p,d){
     const fail=(code,message)=>this.send(ws,{type:"error",code,message});
     if(!p.host)return fail("HOST_ONLY","Somente o líder da sala pode iniciar.");
-    const roster=this.players();
-    if(roster.length<2)return fail("NEED_PLAYERS","São necessários pelo menos 2 jogadores conectados.");
+    const humans=this.entries().filter(e=>!e.p.isBot);
+    const requestedBots=this.roomConfig?.botsEnabled?Math.max(0,Math.min(8,Number(this.roomConfig.botCount)||0)):0;
+    const botCount=Math.min(requestedBots,Math.max(0,(this.roomConfig?.maxPlayers||10)-humans.length));
+    if(humans.length+botCount<2)return fail("NEED_PLAYERS","São necessários pelo menos 2 participantes humanos ou bots habilitados.");
     if(this.match)return fail("ALREADY_STARTED","A partida já foi iniciada.");
     const mode=Object.hasOwn(MODES,d.mode)?d.mode:"tdm", rules=MODES[mode];
     let map=Object.hasOwn(MAPS,d.map)?d.map:rules.map; if(rules.map==="br")map="br";
@@ -392,18 +394,31 @@ export class GameRoom extends DurableObject {
     const selectedSecondary=requested.find(id=>secondary.includes(id))||"pulse";
     const gunGameLadder=["pulse","wasp","zip","bal9","sting","ar","burst","storm","breach","dmr","hawk","bolt"];
     const selectedLoadout=rules.rounds?[]:rules.gg?gunGameLadder:rules.br?["pulse"]:[selectedPrimary,selectedSecondary];
+    this.botPlayers=[];
+    const botTeams=[0,1].map(t=>humans.filter(e=>e.p.team===t).length);
+    for(let i=0;i<botCount;i++){
+      const team=botTeams[0]<=botTeams[1]?0:1;botTeams[team]++;
+      const ids=rules.rounds?["ar"]:selectedLoadout;
+      const bot={id:crypto.randomUUID(),name:"BOT "+String(i+1).padStart(2,"0"),team,host:false,isBot:true,joinedAt:now+i,...freshState(),position:this.botSpawn(map,team,i),ownedWeapons:ids,currentWeapon:ids[0]||"karambit",money:4000,botKills:0};
+      this.botPlayers.push(this.makeBotEntry(bot));
+    }
+    await this.saveBots();
+    this.match={...this.match,endsAt:rules.rounds?0:now+rules.time*1000};
     for(const {ws:s,p:q} of this.entries()){
+      const botPosition=q.isBot?q.position:null;
+      const ids=q.isBot&&rules.rounds?["ar"]:selectedLoadout;
       Object.assign(q,freshState(),{
         money:4000,
-        ownedWeapons:selectedLoadout,
-        currentWeapon:selectedLoadout[0]||"karambit",
+        ownedWeapons:ids,
+        currentWeapon:ids[0]||"karambit",
+        position:botPosition,
         utils:rules.rounds?{frag:0,smoke:0,flash:0}:{frag:2,smoke:1,flash:1},
-        ammo:Object.fromEntries(selectedLoadout.filter(id=>WEAPONS[id]).map(id=>[id,{mag:WEAPONS[id][6],res:WEAPONS[id][7]}]))
+        ammo:Object.fromEntries(ids.filter(id=>WEAPONS[id]).map(id=>[id,{mag:WEAPONS[id][6],res:WEAPONS[id][7]}]))
       });
       s.serializeAttachment(q);
     }
     await this.save();
-    await this.ctx.storage.setAlarm(rules.rounds?now+BUY_MS+ROUND_MS:now+rules.time*1000);
+    await this.ctx.storage.setAlarm(this.botPlayers.length?now+250:(rules.rounds?now+BUY_MS+ROUND_MS:now+rules.time*1000));
     this.broadcast({type:"match_started",match:this.match,players:this.publicPlayers()});
   }
 
