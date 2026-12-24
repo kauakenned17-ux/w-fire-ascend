@@ -71,6 +71,18 @@ function chooseCaseSkin(){
  return pool[secureRandomInt(pool.length)];
 }
 
+
+const SHOP_PRICES={skin:[0,200,300,400,800,500,300,600],fx:[0,250,400],title:[0,150,300,500,1000],icon:[0,100,150,250,300,400]};
+async function readAccountProfile(db,userId){
+ const row=await db.prepare("SELECT profile_json FROM users WHERE id=?").bind(userId).first();
+ if(!row)return null;let profile={};try{profile=JSON.parse(row.profile_json||"{}");}catch(e){return null;}
+ return{row,profile};
+}
+async function writeAccountProfile(db,userId,row,profile){
+ const result=await db.prepare("UPDATE users SET profile_json=? WHERE id=? AND profile_json=?").bind(JSON.stringify(profile),userId,row.profile_json).run();
+ return result.meta?.changes>0;
+}
+
 async function handleAuth(request,env,url){
  const db=env.ACCOUNTS_DB;if(!db)return authJson({error:"Banco de contas indisponível."},503);
  const route=url.pathname,method=request.method;
@@ -137,6 +149,20 @@ async function handleAuth(request,env,url){
   }
   return authJson({error:"Não foi possível concluir a abertura. Tente novamente."},409);
  }
+ if(route==="/auth/case/equip"&&method==="POST"){
+  const user=await authUser(request,db);if(!user)return authJson({error:"Entre na sua conta para equipar a skin."},401);
+  const b=await authBody(request),skin=CASE_SKINS.find(x=>x.id===String(b?.skinId||""));
+  if(!skin)return authJson({error:"Skin inválida."},400);
+  for(let attempt=0;attempt<5;attempt++){
+   const saved=await readAccountProfile(db,user.id);if(!saved)return authJson({error:"Perfil não encontrado."},404);
+   const {row,profile}=saved;
+   if(!Array.isArray(profile.weaponSkins)||!profile.weaponSkins.includes(skin.id))return authJson({error:"Essa skin não pertence ao seu inventário."},403);
+   profile.weaponSkinEquipped=profile.weaponSkinEquipped&&typeof profile.weaponSkinEquipped==="object"?profile.weaponSkinEquipped:{};
+   profile.weaponSkinEquipped[skin.weapon]=skin.id;
+   if(await writeAccountProfile(db,user.id,row,profile))return authJson({ok:true,profile});
+  }
+  return authJson({error:"Não foi possível equipar a skin. Tente novamente."},409);
+ }
  if(route==="/auth/case/recover"&&method==="POST"){
   const user=await authUser(request,db);if(!user)return authJson({error:"Sessão inválida."},401);
   const row=await db.prepare("SELECT profile_json FROM users WHERE id=?").bind(user.id).first();
@@ -153,6 +179,38 @@ async function handleAuth(request,env,url){
   if(!(saved.meta?.changes>0))return authJson({error:"Não foi possível recuperar a recompensa."},409);
   return authJson({ok:true,recovered:true,duplicate,profile});
  }
+ if(route==="/auth/shop/buy"&&method==="POST"){
+  const user=await authUser(request,db);if(!user)return authJson({error:"Entre na sua conta para comprar e sincronizar cosméticos."},401);
+  const b=await authBody(request);if(!b)return authJson({error:"Compra inválida."},400);
+  const category=String(b.category||""),index=Number(b.index),prices=SHOP_PRICES[category];
+  if(!prices||!Number.isInteger(index)||index<0||index>=prices.length)return authJson({error:"Item cosmético inválido."},400);
+  for(let attempt=0;attempt<5;attempt++){
+   const saved=await readAccountProfile(db,user.id);if(!saved)return authJson({error:"Perfil não encontrado."},404);
+   const {row,profile}=saved;profile.owned=profile.owned&&typeof profile.owned==="object"?profile.owned:{};
+   profile.eq=profile.eq&&typeof profile.eq==="object"?profile.eq:{};
+   profile.owned[category]=Array.isArray(profile.owned[category])?profile.owned[category]:[0];
+   if(profile.owned[category].includes(index))return authJson({ok:true,alreadyOwned:true,profile});
+   const price=prices[index],coins=Math.max(0,Math.floor(Number(profile.coins)||0));
+   if(coins<price)return authJson({error:"W-COINS insuficientes."},409);
+   profile.coins=coins-price;profile.owned[category]=[...profile.owned[category],index];profile.eq[category]=index;
+   if(await writeAccountProfile(db,user.id,row,profile))return authJson({ok:true,alreadyOwned:false,price,profile});
+  }
+  return authJson({error:"Compra concorrente. Tente novamente."},409);
+ }
+ if(route==="/auth/shop/equip"&&method==="POST"){
+  const user=await authUser(request,db);if(!user)return authJson({error:"Entre na sua conta para equipar cosméticos."},401);
+  const b=await authBody(request);if(!b)return authJson({error:"Seleção inválida."},400);
+  const category=String(b.category||""),index=Number(b.index),prices=SHOP_PRICES[category];
+  if(!prices||!Number.isInteger(index)||index<0||index>=prices.length)return authJson({error:"Item cosmético inválido."},400);
+  for(let attempt=0;attempt<5;attempt++){
+   const saved=await readAccountProfile(db,user.id);if(!saved)return authJson({error:"Perfil não encontrado."},404);
+   const {row,profile}=saved;const owned=profile.owned?.[category];
+   if(!Array.isArray(owned)||!owned.includes(index))return authJson({error:"Esse item ainda não foi desbloqueado."},403);
+   profile.eq=profile.eq&&typeof profile.eq==="object"?profile.eq:{};profile.eq[category]=index;
+   if(await writeAccountProfile(db,user.id,row,profile))return authJson({ok:true,profile});
+  }
+  return authJson({error:"Não foi possível equipar o item. Tente novamente."},409);
+ }
  if(route==="/auth/profile"&&method==="POST"){
   const user=await authUser(request,db);if(!user)return authJson({error:"Entre na sua conta novamente."},401);
   const b=await authBody(request);if(!b||!b.profile||typeof b.profile!=="object"||Array.isArray(b.profile))return authJson({error:"Perfil inválido."},400);
@@ -160,7 +218,7 @@ async function handleAuth(request,env,url){
   let stored={};try{stored=JSON.parse(current?.profile_json||"{}");}catch(e){}
   const incoming=b.profile;
   // Campos econômicos, inventário de armas/skins e progressão são mantidos pelo servidor.
-  const protectedKeys=["coins","ascendCoins","weaponSkins","weaponSkinEquipped","pendingWeaponCaseReward","serverMatchRewards","xp","rank","wins","matches","kills","deaths","assists","hs"];
+  const protectedKeys=["coins","ascendCoins","weaponSkins","weaponSkinEquipped","pendingWeaponCaseReward","serverMatchRewards","owned","eq","xp","rank","wins","matches","kills","deaths","assists","hs"];
   for(const key of Object.keys(incoming))if(!protectedKeys.includes(key))stored[key]=incoming[key];
   const profileJson=JSON.stringify(stored);if(profileJson.length>45000)return authJson({error:"Perfil excede o limite permitido."},413);
   const updated=await db.prepare("UPDATE users SET profile_json=? WHERE id=?").bind(profileJson,user.id).run();
