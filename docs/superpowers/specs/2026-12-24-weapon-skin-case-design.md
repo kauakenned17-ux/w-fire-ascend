@@ -11,6 +11,7 @@ Replace the global-only cosmetic shop experience with a weapon-specific skin col
 - Duplicate drops return 60 W-COINS; no real-money purchase, cash-out, or gameplay advantage.
 - Weapon-specific inventory and equipped-skin mapping persisted in the existing profile.
 - Animated horizontal roulette with a final reward reveal.
+- Persist the pending result before animation so refreshing or navigating away cannot consume coins without awarding the skin.
 - Keep the old global camo selection available in Personalização for compatibility; new per-weapon skins take precedence visually.
 
 ## Approaches
