@@ -168,7 +168,7 @@ export class GameRoom extends DurableObject {
   }
   entries(except=null){return this.ctx.getWebSockets().filter(w=>w!==except).map(ws=>{try{return{ws,p:ws.deserializeAttachment()}}catch{return null}}).filter(e=>e&&e.p)}
   players(){return this.entries().map(e=>e.p)}
-  publicPlayer(p){return{id:p.id,name:p.name,team:p.team,host:!!p.host,hp:p.hp,dead:!!p.dead}}
+  publicPlayer(p){return{id:p.id,name:p.name,team:p.team,host:!!p.host,hp:p.hp,dead:!!p.dead,money:p.money||0,ownedWeapons:p.ownedWeapons||["pulse"],currentWeapon:p.currentWeapon||"pulse"}}
   publicPlayers(){return this.players().map(p=>this.publicPlayer(p))}
   publicRoom(){const c=this.roomConfig||{};return{name:c.name||"Sala",maxPlayers:c.maxPlayers||10,botsEnabled:!!c.botsEnabled,botCount:c.botCount||0,botDiff:c.botDiff||"medium",players:this.ctx.getWebSockets().length}}
   send(ws,d){try{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(d))}catch{}}
@@ -186,7 +186,10 @@ export class GameRoom extends DurableObject {
     if(d.type==="nade")return this.onNade(ws,p,d);
     if(d.type==="boom")return this.onBoom(ws,p,d);
     if(d.type==="loot")return this.onLoot(ws,p,d);
-    if(d.type==="gear"){if(this.match?.phase==="buy"){if(d.item==="vest")p.armor=100;else if(d.item==="helmet")p.helmet=true;ws.serializeAttachment(p);}return;}
+    if(d.type==="gear")return this.buyItem(ws,p,d,"gear");
+    if(d.type==="buy_weapon")return this.buyItem(ws,p,d,"weapon");
+    if(d.type==="buy_gear")return this.buyItem(ws,p,d,"gear");
+    if(d.type==="buy_utility")return this.buyItem(ws,p,d,"utility");
     if(d.type==="heal"){
       if(!this.match||p.dead)return;const now=Date.now();
       if(p.heals>=3)return;p.heals++;p.hp=Math.min(MAX_HP,p.hp+80);
@@ -197,6 +200,18 @@ export class GameRoom extends DurableObject {
     if(d.type==="chat"){const message=String(d.message||"").trim().slice(0,160);if(message)this.broadcast({type:"chat",playerId:p.id,name:p.name,message});}
   }
 
+  buyItem(ws,p,d,kind){
+    const m=this.match;if(!m||m.phase!=="buy")return this.send(ws,{type:"buy_result",ok:false,message:"A fase de compra terminou."});
+    const prices={weapon:{pulse:0,sting:900,zip:1100,bal9:1300,breach:1500,scatter:1800,burst:2100,dmr:2500,ar:2700,hawk:3000,storm:3200,bolt:3500},gear:{vest:650,helmet:350},utility:{frag:300,smoke:300,flash:250}};
+    const item=String(d.item||"");const cost=prices[kind]?.[item];if(cost===undefined)return this.send(ws,{type:"buy_result",ok:false,message:"Item inválido."});
+    if(kind==="weapon"&&!WEAPONS[item])return this.send(ws,{type:"buy_result",ok:false,message:"Arma indisponível."});
+    if((p.money||0)<cost)return this.send(ws,{type:"buy_result",ok:false,message:"Créditos insuficientes."});
+    p.money=(p.money||0)-cost;
+    if(kind==="weapon"){p.ownedWeapons=Array.isArray(p.ownedWeapons)?p.ownedWeapons:["pulse"];if(!p.ownedWeapons.includes(item))p.ownedWeapons.push(item);p.currentWeapon=item;p.w=item;}
+    if(kind==="gear"){if(item==="vest")p.armor=100;else p.helmet=true;}
+    if(kind==="utility"){p.nades=Array.isArray(p.nades)?p.nades:[];p.nades.push(item);}
+    ws.serializeAttachment(p);this.send(ws,{type:"buy_result",ok:true,money:p.money,weapon:kind==="weapon"?item:null,kind,item,message:"Compra confirmada."});
+  }
   async startMatch(ws,p,d){
     const fail=(code,message)=>this.send(ws,{type:"error",code,message});
     if(!p.host)return fail("HOST_ONLY","Somente o líder da sala pode iniciar.");
@@ -206,9 +221,9 @@ export class GameRoom extends DurableObject {
     const mode=Object.hasOwn(MODES,d.mode)?d.mode:"tdm", rules=MODES[mode];
     let map=Object.hasOwn(MAPS,d.map)?d.map:rules.map; if(rules.map==="br")map="br";
     const now=Date.now();
-    this.match={id:crypto.randomUUID(),mode,map,diff:safeText(d.diff,16,"medium"),startedAt:now,round:1,roundWins:[0,0],scores:[0,0],kills:{},taken:{},caps:[0,0],flags:rules.ctf?MAP_INFO[map].flags.map(h=>({home:h,pos:{...h},carrier:null,droppedAt:0})):null,zone:rules.br?newZone(MAP_INFO[map].size,rules.drop,now):null,
+    this.match={id:crypto.randomUUID(),mode,map,diff:safeText(d.diff,16,"medium"),startedAt:now,round:1,roundLimit:d.roundLimit===30?30:15,roundWins:[0,0],scores:[0,0],kills:{},taken:{},caps:[0,0],flags:rules.ctf?MAP_INFO[map].flags.map(h=>({home:h,pos:{...h},carrier:null,droppedAt:0})):null,zone:rules.br?newZone(MAP_INFO[map].size,rules.drop,now):null,
       phase:rules.rounds?"buy":"live",phaseUntil:rules.rounds?now+BUY_MS:now};
-    for(const {ws:s,p:q} of this.entries()){Object.assign(q,freshState());s.serializeAttachment(q);}
+    for(const {ws:s,p:q} of this.entries()){Object.assign(q,freshState(),{money:4000,ownedWeapons:["pulse"],currentWeapon:"pulse"});s.serializeAttachment(q);}
     await this.save();
     await this.ctx.storage.setAlarm(rules.rounds?now+BUY_MS+ROUND_MS:now+rules.time*1000);
     this.broadcast({type:"match_started",match:this.match,players:this.publicPlayers()});
@@ -358,9 +373,10 @@ export class GameRoom extends DurableObject {
   }
 
   async endRound(winner){
-    const m=this.match;m.roundWins[winner]++;m.phase="between";await this.save();
-    this.broadcast({type:"round_end",winner,round:m.round,roundWins:m.roundWins});
-    if(m.roundWins[winner]>=ROUNDS_TO_WIN)return this.finish(winner);
+    const m=this.match;m.roundWins[winner]++;m.phase="between";
+    for(const {ws,p} of this.entries()){p.money=Math.min(16000,(p.money||0)+(p.team===winner?3250:1900));ws.serializeAttachment(p);}
+    await this.save();this.broadcast({type:"round_end",winner,round:m.round,roundWins:m.roundWins,players:this.publicPlayers()});
+    if(m.round>=m.roundLimit){const result=m.roundWins[0]===m.roundWins[1]?-1:(m.roundWins[0]>m.roundWins[1]?0:1);return this.finish(result);}
     await this.ctx.storage.setAlarm(Date.now()+BETWEEN_MS);
   }
 
@@ -382,9 +398,9 @@ export class GameRoom extends DurableObject {
       const a=sum(0),b=sum(1);return this.endRound(a[0]!==b[0]?(a[0]>b[0]?0:1):(a[1]>=b[1]?0:1));
     }
     m.round++;m.phase="buy";m.phaseUntil=Date.now()+BUY_MS;const lives={};
-    for(const {ws,p:q} of this.entries()){const life=q.life+1;Object.assign(q,freshState(),{life});lives[q.id]=life;ws.serializeAttachment(q);}
+    for(const {ws,p:q} of this.entries()){const life=q.life+1;Object.assign(q,freshState(),{life,money:q.money||0,ownedWeapons:q.ownedWeapons||["pulse"],currentWeapon:q.currentWeapon||"pulse"});lives[q.id]=life;ws.serializeAttachment(q);}
     await this.save();await this.ctx.storage.setAlarm(m.phaseUntil+ROUND_MS);
-    this.broadcast({type:"round_start",round:m.round,roundWins:m.roundWins,lives});
+    this.broadcast({type:"round_start",round:m.round,roundWins:m.roundWins,lives,players:this.publicPlayers()});
   }
 
   async webSocketClose(ws){
