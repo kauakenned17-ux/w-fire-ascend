@@ -165,7 +165,7 @@ export class GameRoom extends DurableObject {
 
   // aplica dano (tiro, faca, granada ou zona) e avisa todo mundo
   hurt(ws,target,shooter,raw,head,weapon){
-    const m=this.match;let amount=raw;
+    const m=this.match;let amount=raw*.8;
     if(MODES[m.mode].rounds&&weapon!=="zone"){if(head&&target.helmet)amount*=.55;else if(!head&&target.armor>0){const a=Math.min(target.armor,amount*.35);target.armor-=a;amount-=a;}}
     amount=Math.min(MAX_HP,Math.round(amount));target.hp=Math.max(0,target.hp-amount);const killed=target.hp<=0;
     if(killed){this.dropFlag(target);this.kill(target);if(shooter){m.scores[shooter.team]++;m.kills[shooter.id]=(m.kills[shooter.id]||0)+1;}}
