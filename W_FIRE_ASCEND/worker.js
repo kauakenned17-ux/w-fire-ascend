@@ -169,7 +169,8 @@ export class GameRoom extends DurableObject {
   entries(except=null){return this.ctx.getWebSockets().filter(w=>w!==except).map(ws=>{try{return{ws,p:ws.deserializeAttachment()}}catch{return null}}).filter(e=>e&&e.p)}
   players(){return this.entries().map(e=>e.p)}
   publicPlayer(p){return{id:p.id,name:p.name,team:p.team,host:!!p.host,hp:p.hp,dead:!!p.dead}}
-  publicPlayers(){return this.players().map(p=>this.publicPlayer(p))}\n  publicRoom(){const c=this.roomConfig||{};return{name:c.name||"Sala",maxPlayers:c.maxPlayers||10,botsEnabled:!!c.botsEnabled,botCount:c.botCount||0,botDiff:c.botDiff||"medium",players:this.ctx.getWebSockets().length}}
+  publicPlayers(){return this.players().map(p=>this.publicPlayer(p))}
+  publicRoom(){const c=this.roomConfig||{};return{name:c.name||"Sala",maxPlayers:c.maxPlayers||10,botsEnabled:!!c.botsEnabled,botCount:c.botCount||0,botDiff:c.botDiff||"medium",players:this.ctx.getWebSockets().length}}
   send(ws,d){try{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(d))}catch{}}
   broadcast(d,except=null){for(const ws of this.ctx.getWebSockets())if(ws!==except)this.send(ws,d)}
   async save(){await this.ctx.storage.put("match",this.match)}
