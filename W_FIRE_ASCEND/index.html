@@ -1351,7 +1351,7 @@ function fireWeapon(e){const it=e.inv[e.slot],w=W[it.id];if(w.melee)return melee
  else{const dd=Math.hypot(e.pos.x-me.pos.x,e.pos.z-me.pos.z);const v=clamp(1-dd/90,.06,1);if(S.flashLight&&flashL&&dd<45&&flashL.intensity<.4){flashL.position.set(e.pos.x,e.pos.y+1.4,e.pos.z).addScaledVector(dirOf(e.yaw,e.pitch),1.2);flashL.intensity=1.6;}if(v>.07)sfx.shot(it.id,v*.8);flashGun(e.mesh.userData.gun);e.firedT=now;}
  if(it.mag<=0)startReload(e);}
 function flashGun(g){const f=g.userData.flash;if(!f)return;f.visible=true;f.rotation.z=Math.random()*3;setTimeout(()=>f.visible=false,45);}
-function startReload(e){const it=e.inv[e.slot],w=W[it.id];if(e.reload>0||it.mag>=w.mag||it.res<=0)return;e.reload=w.rel;if(e.isMe){sfx.reload(w.cat);e.ads=false;}}
+function startReload(e){const it=e.inv[e.slot],w=W[it.id];if(e.reload>0||it.mag>=w.mag||it.res<=0)return;e.reload=w.rel;if(e.isMe){if(multiMatchActive)netSend({type:'reload',weapon:it.id});sfx.reload(w.cat);e.ads=false;}}
 function stepReload(e,dt){if(e.reload>0){e.reload-=dt;if(e.reload<=0){e.reload=0;const it=e.inv[e.slot],w=W[it.id],n=Math.min(w.mag-it.mag,it.res);it.mag+=n;if(it.res<9000)it.res-=n;}}}
 function tryFire(e){const it=e.inv[e.slot],w=W[it.id];if(e.reload>0||now<e.nextFire||e.equipT>0)return false;if(it.mag<=0){startReload(e);return false;}
  if(w.burst){if(e.burst<=0)e.burst=w.burst;}
