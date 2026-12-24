@@ -1,6 +1,105 @@
 import { DurableObject } from "cloudflare:workers";
 
-const CORS = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"Content-Type"};
+const CORS = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization"};
+
+const AUTH_ITERATIONS=120000, SESSION_MS=30*24*60*60*1000;
+const authJson=(data,status=200)=>Response.json(data,{status,headers:CORS});
+const hexOf=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
+const bytesHex=b=>Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
+const randomHex=n=>{const b=new Uint8Array(n);crypto.getRandomValues(b);return bytesHex(b);};
+async function shaHex(value){return hexOf(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));}
+async function derivePassword(password,saltHex){
+ const salt=Uint8Array.from(saltHex.match(/.{2}/g)||[],x=>parseInt(x,16));
+ const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+ return hexOf(await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:AUTH_ITERATIONS,hash:"SHA-256"},key,256));
+}
+async function safeEqual(a,b){
+ const [x,y]=await Promise.all([crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(a))),crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(b)))]);
+ return crypto.subtle.timingSafeEqual(x,y);
+}
+async function issueAuthSession(db,user){
+ const token=randomHex(32),now=Date.now(),expires=now+SESSION_MS;
+ await db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)").bind(await shaHex(token),user.id,expires,now).run();
+ return {token,expiresAt:expires,user:{id:user.id,username:user.username,role:user.role},profile:JSON.parse(user.profile_json||"{}")};
+}
+async function authUser(request,db){
+ const header=request.headers.get("Authorization")||"",token=header.startsWith("Bearer ")?header.slice(7):"";
+ if(!token||token.length>200)return null;
+ const hash=await shaHex(token),row=await db.prepare("SELECT s.expires_at,u.id,u.username,u.role,u.profile_json FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?").bind(hash).first();
+ if(!row)return null;
+ if(row.expires_at<Date.now()){await db.prepare("DELETE FROM sessions WHERE token_hash=?").bind(hash).run();return null;}
+ return {id:row.id,username:row.username,role:row.role,profile:JSON.parse(row.profile_json||"{}"),tokenHash:hash};
+}
+async function authBody(request){
+ const raw=await request.text();if(raw.length>60000)throw new Error("Dados muito grandes.");
+ try{return JSON.parse(raw||"{}");}catch{return null;}
+}
+async function handleAuth(request,env,url){
+ const db=env.ACCOUNTS_DB;if(!db)return authJson({error:"Banco de contas indisponível."},503);
+ const route=url.pathname,method=request.method;
+ if(route==="/auth/register"&&method==="POST"){
+  const b=await authBody(request);if(!b)return authJson({error:"Dados inválidos."},400);
+  const username=String(b.username||"").trim().toLowerCase(),password=String(b.password||"");
+  if(!/^[a-z0-9_]{3,20}$/.test(username))return authJson({error:"Use um nome de usuário de 3 a 20 caracteres (letras, números e _)."},400);
+  if(password.length<8||password.length>128)return authJson({error:"A senha precisa ter entre 8 e 128 caracteres."},400);
+  const id=crypto.randomUUID(),salt=randomHex(16),recoverySalt=randomHex(16),recoveryCode=randomHex(16),now=Date.now();
+  const [passwordHash,recoveryHash]=await Promise.all([derivePassword(password,salt),derivePassword(recoveryCode,recoverySalt)]);
+  const profile={name:username,xp:0,coins:100,kills:0,deaths:0,assists:0,hs:0,matches:0,wins:0,rank:1000,loadout:{pri:"ar",sec:"pulse"},camo:"none",owned:{skin:[0],fx:[0],title:[0],icon:[0]},eq:{skin:0,fx:0,title:0,icon:0},daily:{day:"",k:0,w:0,h:0,done:[]},weekly:{wk:"",k:0,m:0,done:[]},tut:false};
+  try{await db.prepare("INSERT INTO users(id,username,password_salt,password_hash,recovery_salt,recovery_hash,role,profile_json,created_at) VALUES(?,?,?,?,?,?,'player',?,?)").bind(id,username,salt,passwordHash,recoverySalt,recoveryHash,JSON.stringify(profile),now).run();}
+  catch(e){return authJson({error:"Esse nome de usuário já está em uso."},409);}
+  const session=await issueAuthSession(db,{id,username,role:"player",profile_json:JSON.stringify(profile)});
+  return authJson({...session,recoveryCode},201);
+ }
+ if(route==="/auth/login"&&method==="POST"){
+  const b=await authBody(request);if(!b)return authJson({error:"Dados inválidos."},400);
+  const username=String(b.username||"").trim().toLowerCase(),password=String(b.password||"");
+  const user=await db.prepare("SELECT * FROM users WHERE username=?").bind(username).first();
+  if(!user||!(await safeEqual(await derivePassword(password,user.password_salt),user.password_hash)))return authJson({error:"Usuário ou senha incorretos."},401);
+  return authJson(await issueAuthSession(db,user));
+ }
+ if(route==="/auth/recover"&&method==="POST"){
+  const b=await authBody(request);if(!b)return authJson({error:"Dados inválidos."},400);
+  const username=String(b.username||"").trim().toLowerCase(),code=String(b.recoveryCode||"").trim().toUpperCase(),password=String(b.newPassword||"");
+  if(password.length<8||password.length>128)return authJson({error:"A nova senha precisa ter entre 8 e 128 caracteres."},400);
+  const user=await db.prepare("SELECT * FROM users WHERE username=?").bind(username).first();
+  if(!user||!(await safeEqual(await derivePassword(code,user.recovery_salt),user.recovery_hash)))return authJson({error:"Nome de usuário ou código de recuperação incorreto."},401);
+  const salt=randomHex(16),hash=await derivePassword(password,salt);
+  await db.prepare("UPDATE users SET password_salt=?,password_hash=? WHERE id=?").bind(salt,hash,user.id).run();
+  await db.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id).run();
+  const updated={...user,password_salt:salt,password_hash:hash};
+  return authJson(await issueAuthSession(db,updated));
+ }
+ if(route==="/auth/me"&&method==="GET"){
+  const user=await authUser(request,db);if(!user)return authJson({error:"Sessão inválida ou expirada."},401);
+  return authJson({user:{id:user.id,username:user.username,role:user.role},profile:user.profile});
+ }
+ if(route==="/auth/profile"&&method==="POST"){
+  const user=await authUser(request,db);if(!user)return authJson({error:"Entre na sua conta novamente."},401);
+  const b=await authBody(request);if(!b||!b.profile||typeof b.profile!=="object"||Array.isArray(b.profile))return authJson({error:"Perfil inválido."},400);
+  const profileJson=JSON.stringify(b.profile);if(profileJson.length>45000)return authJson({error:"Perfil excede o limite permitido."},413);
+  await db.prepare("UPDATE users SET profile_json=? WHERE id=?").bind(profileJson,user.id).run();
+  return authJson({ok:true});
+ }
+ if(route==="/auth/logout"&&method==="POST"){
+  const user=await authUser(request,db);if(user)await db.prepare("DELETE FROM sessions WHERE token_hash=?").bind(user.tokenHash).run();
+  return authJson({ok:true});
+ }
+ if(route==="/auth/claim-owner"&&method==="POST"){
+  const user=await authUser(request,db);if(!user)return authJson({error:"Entre na sua conta primeiro."},401);
+  const b=await authBody(request);if(!b)return authJson({error:"Código inválido."},400);
+  const claim=await db.prepare("SELECT value FROM auth_meta WHERE key='owner_claim_code'").first();
+  if(!claim||!(await safeEqual(String(b.code||"").trim().toUpperCase(),claim.value)))return authJson({error:"Código de proprietário inválido."},403);
+  const results=await db.batch([
+   db.prepare("INSERT OR IGNORE INTO auth_meta(key,value) VALUES('owner_user_id',?)").bind(user.id),
+   db.prepare("UPDATE users SET role='owner' WHERE id=? AND EXISTS(SELECT 1 FROM auth_meta WHERE key='owner_user_id' AND value=?)").bind(user.id,user.id),
+   db.prepare("DELETE FROM auth_meta WHERE key='owner_claim_code'")
+  ]);
+  if(!(results[1]?.meta?.changes>0))return authJson({error:"O acesso de proprietário já foi configurado."},409);
+  return authJson({ok:true,role:"owner"});
+ }
+ return authJson({error:"Rota de autenticação não encontrada."},404);
+}
+
 const ROUNDS_TO_WIN=13, BUY_MS=12000, ROUND_MS=100000, BETWEEN_MS=3200, RESPAWN_MS=3000, MAX_HP=200;
 
 // Gerado a partir do index.html: armas [dano,projéteis,x cabeça,alcance,tiros/min,faca], modos, mapas.
@@ -14,13 +113,14 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, {headers:CORS});
-    if (url.pathname === "/health") return Response.json({ok:true,service:"W FIRE ASCEND multiplayer",protocol:6,maxPlayers:10},{headers:CORS});
+    if (url.pathname.startsWith("/auth/")) return handleAuth(request,env,url);
+    if (url.pathname === "/health") return Response.json({ok:true,service:"W FIRE ASCEND multiplayer",protocol:7,maxPlayers:10},{headers:CORS});
     if (url.pathname === "/room" && request.headers.get("Upgrade") === "websocket") {
       const room = (url.searchParams.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);
-      if (room.length < 4) return Response.json({error:"Código inválido"},{status:400,headers:CORS});
+      if (room.length < 4) return new Response("Código inválido",{status:400,headers:CORS});
       return env.GAME_ROOM.getByName(room).fetch(request);
     }
-    return Response.json({service:"W FIRE ASCEND multiplayer",protocol:6,endpoints:["/health","/room?code=ABCD"]},{headers:CORS});
+    return Response.json({service:"W FIRE ASCEND multiplayer",protocol:7,endpoints:["/health","/room?code=ABCD","/auth/register","/auth/login","/auth/me","/auth/profile","/auth/recover","/auth/claim-owner"]},{headers:CORS});
   }
 };
 
