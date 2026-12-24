@@ -114,7 +114,7 @@ async function handleAuth(request,env,url){
  }
  if(route==="/auth/recover"&&method==="POST"){
   const b=await authBody(request);if(!b)return authJson({error:"Dados inválidos."},400);
-  const username=String(b.username||"").trim().toLowerCase(),code=String(b.recoveryCode||"").trim().toUpperCase(),password=String(b.newPassword||"");
+  const username=String(b.username||"").trim().toLowerCase(),code=String(b.recoveryCode||"").trim().toLowerCase(),password=String(b.newPassword||"");
   if(password.length<8||password.length>128)return authJson({error:"A nova senha precisa ter entre 8 e 128 caracteres."},400);
   const user=await db.prepare("SELECT * FROM users WHERE username=?").bind(username).first();
   if(!user||!(await safeEqual(await derivePassword(code,user.recovery_salt),user.recovery_hash)))return authJson({error:"Nome de usuário ou código de recuperação incorreto."},401);
@@ -214,15 +214,19 @@ async function handleAuth(request,env,url){
  if(route==="/auth/profile"&&method==="POST"){
   const user=await authUser(request,db);if(!user)return authJson({error:"Entre na sua conta novamente."},401);
   const b=await authBody(request);if(!b||!b.profile||typeof b.profile!=="object"||Array.isArray(b.profile))return authJson({error:"Perfil inválido."},400);
-  const current=await db.prepare("SELECT profile_json FROM users WHERE id=?").bind(user.id).first();
-  let stored={};try{stored=JSON.parse(current?.profile_json||"{}");}catch(e){}
   const incoming=b.profile;
-  // Campos econômicos, inventário de armas/skins e progressão são mantidos pelo servidor.
-  const protectedKeys=["coins","ascendCoins","weaponSkins","weaponSkinEquipped","pendingWeaponCaseReward","serverMatchRewards","owned","eq","xp","rank","wins","matches","kills","deaths","assists","hs"];
-  for(const key of Object.keys(incoming))if(!protectedKeys.includes(key))stored[key]=incoming[key];
-  const profileJson=JSON.stringify(stored);if(profileJson.length>45000)return authJson({error:"Perfil excede o limite permitido."},413);
-  const updated=await db.prepare("UPDATE users SET profile_json=? WHERE id=?").bind(profileJson,user.id).run();
-  return authJson({ok:true,profile:stored});
+  // Campos econômicos, inventário e progressão são atualizados somente por rotas server-side.
+  const protectedKeys=["coins","ascendCoins","weaponSkins","weaponSkinEquipped","pendingWeaponCaseReward","serverMatchRewards","caseRequests","owned","eq","xp","rank","wins","matches","kills","deaths","assists","hs"];
+  for(let attempt=0;attempt<5;attempt++){
+   const current=await db.prepare("SELECT profile_json FROM users WHERE id=?").bind(user.id).first();
+   if(!current)return authJson({error:"Perfil não encontrado."},404);
+   let stored={};try{stored=JSON.parse(current.profile_json||"{}");}catch(e){return authJson({error:"Perfil inválido no servidor."},500);}
+   for(const key of Object.keys(incoming))if(!protectedKeys.includes(key))stored[key]=incoming[key];
+   const profileJson=JSON.stringify(stored);if(profileJson.length>45000)return authJson({error:"Perfil excede o limite permitido."},413);
+   const updated=await db.prepare("UPDATE users SET profile_json=? WHERE id=? AND profile_json=?").bind(profileJson,user.id,current.profile_json).run();
+   if(updated.meta?.changes>0)return authJson({ok:true,profile:stored});
+  }
+  return authJson({error:"O perfil mudou durante a sincronização. Tente novamente."},409);
  }
  if(route==="/auth/logout"&&method==="POST"){
   const user=await authUser(request,db);if(user)await db.prepare("DELETE FROM sessions WHERE token_hash=?").bind(user.tokenHash).run();
