@@ -699,7 +699,7 @@ export class GameRoom extends DurableObject {
         if(!row)break;
         let profile={};try{profile=JSON.parse(row.profile_json||"{}");}catch(e){break;}
         const history=Array.isArray(profile.serverMatchRewards)?profile.serverMatchRewards:[];
-        if(history.includes(m.id)){const online=this.entries().find(e=>e.p.id===playerId);if(online)this.send(online.ws,{type:"account_reward",profile,missionRewards});break;}
+        if(history.includes(m.id)){const online=this.entries().find(e=>e.p.id===playerId);if(online)this.send(online.ws,{type:"account_reward",profile});break;}
         const kills=Math.max(0,m.kills?.[playerId]||0),headshots=Math.max(0,m.headshots?.[playerId]||0),assists=Math.max(0,m.assists?.[playerId]||0),deaths=Math.max(0,m.deaths?.[playerId]||0);
         const rules=MODES[m.mode],won=rules.t==="ffa"?winnerId===playerId:(winner!==-1&&winner===participant.team);
         const xp=kills*10+assists*5+headshots*3+20+(won?60:0);
@@ -734,7 +734,7 @@ export class GameRoom extends DurableObject {
         profile.serverMatchRewards=[...history,m.id].slice(-50);
         const result=await this.env.ACCOUNTS_DB.prepare("UPDATE users SET profile_json=? WHERE id=? AND profile_json=?")
           .bind(JSON.stringify(profile),userId,row.profile_json).run();
-        if(result.meta?.changes>0){const online=this.entries().find(e=>e.p.id===playerId);if(online)this.send(online.ws,{type:"account_reward",profile});break;}
+        if(result.meta?.changes>0){const online=this.entries().find(e=>e.p.id===playerId);if(online)this.send(online.ws,{type:"account_reward",profile,missionRewards});break;}
       }
     }
   }
