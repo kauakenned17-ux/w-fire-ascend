@@ -855,11 +855,15 @@ const GLB_WEAPONS={ar:'m4a1.glb',dmr:'scar-l_assault_rifle_lowpoly_game_ready_3d
 // Cada arquivo foi inspecionado pelo seu bounding box e estrutura GLTF.
 // A direção do cano/lâmina não é igual em todos: não aplicar uma rotação global.
 const GLB_ORIENTATION={
- ar:{axis:'x',angle:Math.PI/2,flipY:false}, // M4A1: +X alinhado diretamente à frente (-Z)
- dmr:{axis:'x',angle:Math.PI/2},      // SCAR-L: eixo longitudinal X
- zip:{axis:'z',angle:Math.PI},        // Beretta PMX: eixo longitudinal Z
- storm:{axis:'x',angle:-Math.PI/2},   // AK: nó "Front" está no -X
- karambit:{axis:'z',angle:Math.PI}    // Karambit: eixo longitudinal Z
+ ar:{axis:'x',angle:Math.PI/2,flipY:false}, // M4A1
+ dmr:{axis:'x',angle:Math.PI/2},            // SCAR-L
+ zip:{axis:'z',angle:Math.PI},              // Beretta PMX
+ storm:{axis:'x',angle:-Math.PI/2},         // AK-47
+ karambit:{axis:'z',angle:Math.PI},         // Karambit
+ pulse:{axis:'z',angle:0},hex:{axis:'z',angle:0},wasp:{axis:'z',angle:0},
+ bal9:{axis:'z',angle:0},sting:{axis:'z',angle:0},
+ breach:{axis:'z',angle:0},scatter:{axis:'z',angle:0},
+ bolt:{axis:'z',angle:0},hawk:{axis:'z',angle:0}
 };
 const GLB_CACHE={},GLB_WAITERS={};let glbLoader=null;
 let SOLDIER_TEMPLATE=null,SOLDIER_ANIMS=[],soldierLoadStarted=false;
@@ -883,45 +887,45 @@ function setSoldierAction(ud,name){
 }
 function prepareWeaponGLB(src,id){const model=src.clone(true);
  const orient=GLB_ORIENTATION[id]||{axis:'z',angle:0};
- // Primeiro alinha o eixo longitudinal do arquivo com o eixo de profundidade da câmera.
+ // Todos os cinco GLBs novos usam Z como eixo longitudinal; a frente é alinhada para -Z.
  if(orient.axis==='x')model.rotation.y+=orient.angle;
  else if(orient.axis==='y')model.rotation.x+=orient.angle;
  else model.rotation.y+=orient.angle;
- // A correção de sentido é individual por modelo; não aplicar meia-volta global.
  if(orient.flipY!==false)model.rotation.y+=Math.PI;
- model.updateMatrixWorld(true);const fitted=new THREE.Box3().setFromObject(model),fsize=fitted.getSize(V3()),fcenter=fitted.getCenter(V3());
- model.position.sub(fcenter);const target=(W[id]&&W[id].len)||.6;model.scale.multiplyScalar(target/Math.max(fsize.x,fsize.y,fsize.z,.0001));
- model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;if(o.material){o.material.needsUpdate=true;}}});return model;}
+ model.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(V3()),center=bounds.getCenter(V3());
+ const target=(W[id]&&W[id].len)||.6,scale=target/Math.max(size.x,size.y,size.z,.0001);
+ // Escala primeiro e compensa o centro depois: evita deslocamento do modelo no suporte da arma.
+ model.scale.setScalar(scale);model.position.copy(center).multiplyScalar(-scale);model.updateMatrixWorld(true);
+ const camo=P.camo&&P.camo!=='none'&&CAMOS[P.camo]?camoTex(P.camo):null;
+ model.traverse(o=>{if(!o.isMesh)return;o.castShadow=false;o.receiveShadow=false;
+  const applyMaterial=m=>{if(!m)return;const mat=m.clone();if(camo&&!mat.transparent&&!mat.isMeshBasicMaterial){mat.map=camo;mat.color.setScalar(.95);mat.needsUpdate=true;}return mat;};
+  if(Array.isArray(o.material))o.material=o.material.map(applyMaterial);else if(o.material)o.material=applyMaterial(o.material);
+ });
+ return model;}
 function addPhysicalRedDot(model,id){
- // A mira é um acessório 3D circular montado no trilho superior do modelo GLB.
- if(id==='karambit'||!['ar','dmr','zip','storm','pulse','hex','wasp','bal9','sting','breach','scatter','bolt','hawk'].includes(id))return;
+ // Só instala a mira nos modelos sem óptica integrada; sniper já possui luneta e shotgun mantém mira aberta.
+ if(!['ar','zip','storm','pulse','hex','wasp','bal9','sting'].includes(id))return;
  model.updateMatrixWorld(true);
  const box=new THREE.Box3().setFromObject(model),size=box.getSize(V3());
- if(!Number.isFinite(size.x)||size.x<=0||size.y<=0||size.z<=0)return;
- const r=clamp(size.x*.22,.012,.024),depth=r*1.55;
- const z=box.min.z+size.z*.22,y=box.max.y+Math.max(size.y*.018,.004);
+ if(!Number.isFinite(size.x)||!Number.isFinite(size.y)||!Number.isFinite(size.z)||size.x<=0||size.y<=0||size.z<=0)return;
+ const r=clamp(Math.min(size.x,size.y)*.24,.006,.014),depth=r*1.65;
+ // O suporte fica no centro longitudinal do receptor, não na ponta do cano nem fora da lateral.
+ const z=clamp(0,box.min.z+size.z*.28,box.max.z-size.z*.28),y=box.max.y+.002;
  const optic=new THREE.Group();optic.name='physical-round-red-dot';
  const black=new THREE.MeshStandardMaterial({color:0x171b21,metalness:.72,roughness:.34});
  const edge=new THREE.MeshStandardMaterial({color:0x454c56,metalness:.78,roughness:.28});
  const glass=new THREE.MeshBasicMaterial({color:0x8bdcff,transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false});
  const red=new THREE.MeshBasicMaterial({color:0xff2525,toneMapped:false});
- const base=new THREE.Mesh(new THREE.BoxGeometry(r*2.25,.009,depth*1.9),black);base.position.set(0,y,z);optic.add(base);
- for(const side of[-1,1]){
-  const post=new THREE.Mesh(new THREE.BoxGeometry(r*.28,r*.82,depth*.42),edge);
-  post.position.set(side*r*.72,y+r*.43,z);optic.add(post);
- }
- const housing=new THREE.Mesh(new THREE.CylinderGeometry(r,r,depth,24,1,false),black);
- housing.rotation.x=Math.PI/2;housing.position.set(0,y+r*1.02,z);optic.add(housing);
- const ring=new THREE.Mesh(new THREE.TorusGeometry(r*.92,r*.13,8,28),edge);
- ring.position.set(0,y+r*1.02,z+depth*.53);optic.add(ring);
- const lens=new THREE.Mesh(new THREE.CircleGeometry(r*.78,28),glass);
- lens.position.set(0,y+r*1.02,z+depth*.535);optic.add(lens);
- const dot=new THREE.Mesh(new THREE.CircleGeometry(Math.max(r*.12,.0025),16),red);
- dot.position.set(0,y+r*1.02,z+depth*.55);dot.renderOrder=1001;optic.add(dot);
- const cap=new THREE.Mesh(new THREE.CylinderGeometry(r*.55,r*.55,.006,20),black);
- cap.rotation.x=Math.PI/2;cap.position.set(0,y+r*1.02,z-depth*.53);optic.add(cap);
- optic.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
- model.add(optic);
+ const base=new THREE.Mesh(new THREE.BoxGeometry(r*2.15,.006,depth*1.8),black);base.position.set(0,y,z);optic.add(base);
+ for(const side of[-1,1]){const post=new THREE.Mesh(new THREE.BoxGeometry(r*.24,r*.72,depth*.36),edge);post.position.set(side*r*.68,y+r*.36,z);optic.add(post);}
+ const cy=y+r*.88;
+ const housing=new THREE.Mesh(new THREE.CylinderGeometry(r,r,depth,24,1,false),black);housing.rotation.x=Math.PI/2;housing.position.set(0,cy,z);optic.add(housing);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(r*.92,r*.12,8,24),edge);ring.position.set(0,cy,z+depth*.52);optic.add(ring);
+ const lens=new THREE.Mesh(new THREE.CircleGeometry(r*.76,24),glass);lens.position.set(0,cy,z+depth*.525);optic.add(lens);
+ const dot=new THREE.Mesh(new THREE.CircleGeometry(Math.max(r*.12,.0015),12),red);dot.position.set(0,cy,z+depth*.54);dot.renderOrder=1001;optic.add(dot);
+ const cap=new THREE.Mesh(new THREE.CylinderGeometry(r*.55,r*.55,.004,18),black);cap.rotation.x=Math.PI/2;cap.position.set(0,cy,z-depth*.52);optic.add(cap);
+ optic.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});model.add(optic);
 }
 function attachWeaponGLB(holder,id){const file=GLB_WEAPONS[id];if(!file||!window.THREE?.GLTFLoader)return;const assetPath=file.startsWith('assets/')?'./'+file:'./assets/models/'+file;
  const apply=src=>{if(!holder)return;const flash=holder.userData.flash;while(holder.children.length)holder.remove(holder.children[0]);const model=prepareWeaponGLB(src,id);if(id!=='karambit')addPhysicalRedDot(model,id);holder.add(model);if(flash)holder.add(flash);holder.userData.flash=flash;holder.userData.glb=true;};

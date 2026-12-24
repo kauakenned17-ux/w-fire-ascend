@@ -8,7 +8,7 @@
     "environment": "assets/models/environment/",
     "textures": "assets/textures/"
   },
-  "asset_status": "uploaded_pending_license_review_and_in_game_validation",
+  "asset_status": "integrated_pending_in_game_visual_and_gameplay_validation",
   "models": [
     {
       "file": "assets/models/m4a1.glb",
@@ -58,6 +58,59 @@
       "animations": 36,
       "license": "Poly Molly Free License",
       "status": "deployed_pending_visual_validation"
+    },
+    {
+      "file": "assets/pistol.glb",
+      "type": "weapon",
+      "mapped_to": [
+        "pulse",
+        "hex",
+        "wasp"
+      ],
+      "source": "Vinish",
+      "license": "CC BY 4.0",
+      "status": "loader_integrated_pending_in_game_validation"
+    },
+    {
+      "file": "assets/submachine-gun.glb",
+      "type": "weapon",
+      "mapped_to": [
+        "bal9",
+        "sting"
+      ],
+      "source": "Vinish",
+      "license": "CC BY 4.0",
+      "status": "loader_integrated_pending_in_game_validation"
+    },
+    {
+      "file": "assets/pump-shotgun.glb",
+      "type": "weapon",
+      "mapped_to": [
+        "breach",
+        "scatter"
+      ],
+      "source": "Vinish",
+      "license": "CC BY 4.0",
+      "status": "loader_integrated_pending_in_game_validation"
+    },
+    {
+      "file": "assets/sniper-rifle.glb",
+      "type": "weapon",
+      "mapped_to": [
+        "bolt",
+        "hawk"
+      ],
+      "source": "Vinish",
+      "license": "CC BY 4.0",
+      "status": "loader_integrated_pending_in_game_validation"
+    },
+    {
+      "file": "assets/hand-grenade.glb",
+      "type": "utility",
+      "mapped_to": "thrown_grenade",
+      "source": "Vinish",
+      "license": "CC BY 4.0",
+      "status": "loader_integrated_pending_in_game_validation"
     }
   ],
   "deployment_note": "Cloudflare Pages deployment path filter set to match all repository changes."
