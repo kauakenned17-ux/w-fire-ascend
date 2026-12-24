@@ -1000,7 +1000,30 @@ function buildCharMC(col,acc,wid,skin){const g=new THREE.Group(),legs=[];
   mk(.36,.03,.06,gear,0,.385,0,hp);mk(.02,.02,.1,gear,-.14,.1,-.1,hp);}
  const arm=s=>{const pv=new THREE.Group();pv.position.set(s*.35,1.3,0);g.add(pv);
   mk(.15,.3,.17,jk,0,-.15,0,pv);mk(.16,.05,.18,col,0,-.1,0,pv);mk(.13,.27,.15,jk,0,-.45,0,pv);mk(.16,.07,.18,vest,0,-.31,0,pv);mk(.125,.13,.14,glove,0,-.62,0,pv);mk(.18,.08,.2,kind?C.sh:vest,0,-.01,0,pv);return pv;};
- const armL=arm(-1),armR=arm(1);const gun=buildGun(wid,skin||acc);gun.position.set(0,-.6,0);gun.rotation.x=-Math.PI/2;armR.add(gun);
+ const armL=arm(-1),armR=arm(1);
+ // Camada tática de personagem: silhueta e equipamento com baixo custo geométrico.
+ const armorEdge=kind==='ct'?0x5276a8:kind==='t'?0x9b8354:0x414750;
+ for(const side of[-1,1]){
+  mk(.19,.14,.23,armorEdge,side*.29,1.27,0,g);
+  mk(.16,.12,.18,gear,side*.35,1.02,-.015,g);
+  mk(.19,.12,.19,pad,side*.12,.25,-.145,g);
+  mk(.23,.09,.29,boot,side*.12,.105,-.015,g);
+ }
+ mk(.12,.48,.09,gear,-.17,1.05,-.176,g);
+ mk(.12,.48,.09,gear,.17,1.05,-.176,g);
+ mk(.17,.16,.12,gear,0,.88,.19,g);
+ mk(.34,.42,.16,gear,0,1.08,.235,g);
+ mk(.24,.08,.025,armorEdge,0,1.18,-.174,g);
+ // Visor e headset reforçam a leitura da cabeça em escala de jogo.
+ if(kind==='ct'||kind==='t'){
+  mk(.3,.085,.025,0x101820,0,.2,-.174,hp);
+  mk(.25,.035,.018,kind==='ct'?0x35d9f2:0xe0b45a,0,.205,-.19,hp,false,true);
+ }else{
+  mk(.3,.07,.025,0x151a22,0,.205,-.17,hp);
+  mk(.055,.13,.07,armorEdge,-.17,.15,0,hp);
+  mk(.055,.13,.07,armorEdge,.17,.15,0,hp);
+ }
+ const gun=buildGun(wid,skin||acc);gun.position.set(0,-.6,0);gun.rotation.x=-Math.PI/2;armR.add(gun);
  const mark=new THREE.Mesh(new THREE.OctahedronGeometry(.11),new THREE.MeshBasicMaterial({color:col,depthTest:false,transparent:true,fog:false}));mark.position.y=2.15;mark.renderOrder=997;mark.visible=false;g.add(mark);
  g.userData={legs,gun,armL,armR,head:hp,mark,gunPos:V3(0,-.6,0),gunRot:new THREE.Euler(-Math.PI/2,0,0)};return g;}
 function buildChar(col,acc,wid,skin){if(S.style==='rivals'){const prev=S.style;S.style='mc';const g=buildCharMC(col,acc,wid,skin);S.style=prev;g.scale.set(1.06,1.02,1.06);if(g.userData.head)g.userData.head.scale.set(1.14,1.12,1.14);return g;}return buildCharMC(col,acc,wid,skin);const g=new THREE.Group(),legs=[];
