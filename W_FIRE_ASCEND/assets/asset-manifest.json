@@ -57,7 +57,7 @@
       "rig": "Mixamo humanoid 25 joints",
       "animations": 36,
       "license": "Poly Molly Free License",
-      "status": "integrated_pending_browser_validation"
+      "status": "deployed_pending_visual_validation"
     }
   ],
   "deployment_note": "Cloudflare Pages deployment path filter set to match all repository changes."
