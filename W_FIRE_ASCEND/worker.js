@@ -571,14 +571,16 @@ export class GameRoom extends DurableObject {
   }
 
   async onLoot(ws,p,d){
-    const m=this.match,i=d.i;if(!m||p.dead||!p.position||!Number.isInteger(i)||d.heal!==true)return;
-    const point=m.lootPoints?.[i];if(!point||Math.hypot(p.position.x-point.x,p.position.y-point.y,p.position.z-point.z)>2.2)return;
-    const now=Date.now(),wait=MODES[m.mode].br?Infinity:19000;
-    if(m.taken[i]!==undefined&&now-m.taken[i]<wait)return;
-    if(d.heal&&(p.heals||0)>=3)return;
-    m.taken[i]=now;
-    if(d.heal){p.heals=(p.heals||0)+1;p.hp=Math.min(MAX_HP,p.hp+100);ws.serializeAttachment(p);}
-    await this.save();this.broadcast({type:"loot_taken",i},ws);
+    const m=this.match,i=d.i,reject=(taken=false)=>this.send(ws,{type:"loot_result",i,ok:false,taken,hp:p.hp,heals:p.heals||0});
+    if(!m||p.dead||!p.position||!Number.isInteger(i)||d.heal!==true)return reject(false);
+    const point=m.lootPoints?.[i];if(!point)return reject(false);
+    if(Math.hypot(p.position.x-point.x,p.position.y-point.y,p.position.z-point.z)>2.2)return reject(false);
+    if(m.taken[i]!==undefined)return reject(true);
+    if((p.heals||0)>=3)return reject(false);
+    m.taken[i]=Date.now();p.heals=(p.heals||0)+1;p.hp=Math.min(MAX_HP,p.hp+100);
+    ws.serializeAttachment(p);await this.save();
+    this.send(ws,{type:"loot_result",i,ok:true,taken:true,hp:p.hp,heals:p.heals});
+    this.broadcast({type:"loot_taken",i},ws);
   }
 
   // aplica dano (tiro, faca, granada ou zona) e avisa todo mundo
