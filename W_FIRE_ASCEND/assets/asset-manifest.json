@@ -51,5 +51,5 @@
       "status": "not_integrated_asset_review_needed"
     }
   ],
-  "deployment_note": "Cloudflare Pages Git integration: all commits on main should deploy; model loading is pending browser validation."
+  "deployment_note": "Cloudflare Pages deployment path filter set to match all repository changes."
 }
