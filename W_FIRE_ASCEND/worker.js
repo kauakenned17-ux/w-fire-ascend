@@ -558,7 +558,7 @@ export class GameRoom extends DurableObject {
     if(i<0)return;const nade=p.nades[i],expected=simulateGrenadeEndpoint(nade.o,nade.v,(now-nade.at)/1000,boxes);
     if(Math.hypot(c.x-expected.x,c.y-expected.y,c.z-expected.z)>4.5)return;
     p.nades.splice(i,1);ws.serializeAttachment(p);
-    const boxes=MAPS[m.map],rules=MODES[m.mode];let kill=false;
+    const rules=MODES[m.mode];let kill=false;
     for(const {ws:s,p:t} of this.entries()){
       if(t.dead||!t.position||(t.id!==p.id&&rules.t==="team"&&t.team===p.team))continue;
       const v={x:t.position.x-c.x,y:t.position.y+1-c.y,z:t.position.z-c.z},l=Math.hypot(v.x,v.y,v.z);if(l>6.5)continue;
