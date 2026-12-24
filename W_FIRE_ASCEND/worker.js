@@ -228,7 +228,8 @@ export class GameRoom extends DurableObject {
     const requested=Array.isArray(d.loadout)?d.loadout:[];
     const selectedPrimary=requested.find(id=>primary.includes(id))||"ar";
     const selectedSecondary=requested.find(id=>secondary.includes(id))||"pulse";
-    const selectedLoadout=rules.rounds?[]:[selectedPrimary,selectedSecondary];
+    const gunGameLadder=["pulse","wasp","zip","bal9","sting","ar","burst","storm","breach","dmr","hawk","bolt"];
+    const selectedLoadout=rules.rounds?[]:rules.gg?gunGameLadder:rules.br?["pulse"]:[selectedPrimary,selectedSecondary];
     for(const {ws:s,p:q} of this.entries()){
       Object.assign(q,freshState(),{
         money:4000,
