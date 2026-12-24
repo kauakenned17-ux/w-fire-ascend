@@ -795,6 +795,27 @@ function buildHD(id,skin){
  [[0,0],[.78,0],[0,1.57]].forEach(([rz,ry])=>{const p=new THREE.Mesh(fg,fm);p.rotation.set(0,ry,rz);fl.add(p);});
  fl.position.set(0,fy,-muz);fl.visible=false;g.add(fl);ud.flash=fl;ud.sy=sy*(d.sc||1);if(d.sc)g.scale.setScalar(d.sc);
  g.traverse(o=>{if(o.isMesh)o.castShadow=false;});return g;}
+function buildKarambitHand(){
+ const hand=new THREE.Group(),glove=gm(0x171b22,.08,.88),edge=gm(0x303741,.12,.78),seam=gm(0x59616c,.18,.72);
+ const blob=(x,y,z,sx,sy,sz,material,rz=0)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),material);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.z=rz;o.castShadow=false;hand.add(o);return o;};
+ // Punho e manga tática, posicionados atrás do cabo.
+ bx2(.105,.105,.16,0x30343d,-.055,.025,.345,hand,.05,.86);
+ bx2(.112,.112,.045,0x171b22,-.055,.025,.255,hand,.08,.84);
+ blob(-.055,.035,.19,.075,.068,.095,glove);
+ // Palma e quatro dedos segmentados envolvendo o cabo, sem esconder a lâmina.
+ blob(-.045,.045,.145,.061,.067,.075,glove);
+ for(let i=0;i<4;i++){
+  const y=.083-i*.027, x=-.006-i*.004, z=.205+i*.003;
+  blob(x-.035,y,z,.043,.014,.026,glove,-.12);
+  blob(x,y-.006,z-.018,.027,.013,.025,edge,-.12);
+  blob(x+.012,y-.002,z-.029,.012,.009,.009,seam,-.12);
+ }
+ // Polegar cruza a empunhadura; reforços discretos nas juntas.
+ blob(-.095,.105,.16,.04,.025,.055,glove,-.68);
+ blob(-.061,.083,.19,.035,.019,.028,edge,-.45);
+ for(let i=0;i<3;i++)blob(-.022,.105-i*.045,.12,.018,.009,.008,seam);
+ return hand;
+}
 function buildArms(ud,sleeve){const a=new THREE.Group();const arm=(p,side)=>{const gr=new THREE.Group();gr.position.set(p[0],p[1],p[2]);gr.rotation.set(.32,side*.38,0);
   bx2(.07,.065,.1,0x0a0a0c,0,0,0,gr,0,.9);bx2(.082,.082,.03,0x15171b,0,0,.07,gr,0,.9);bx2(.075,.075,.36,sleeve,0,0,.26,gr,0,.9);a.add(gr);};
  arm(ud.rh,1);arm(ud.lh,-1);return a;}
@@ -1159,7 +1180,7 @@ let jbuf=0,sprintNow=false,slideCd=0,slideReq=0,sprintPrev=false,crouchTog=false
 
 /* ================= VIEWMODEL ================= */
 function buildVM(){if(vm)camera.remove(vm);if(!me)return;const it=me.inv[me.slot];vm=new THREE.Group();const hd=true;const g=buildGun(it.id,CAT.skin[P.eq.skin].c,hd);g.traverse(o=>{if(o.isMesh)o.castShadow=false;});vm.add(g);vm.userData.gun=g;vm.userData.knifeDraw=!!W[it.id].melee;vm.userData.drawDuration=vm.userData.knifeDraw?1.28:.35;if(vm.userData.knifeDraw)me.equipT=Math.max(me.equipT||0,1.28);
- if(g.userData.rh)g.add(buildArms(g.userData,0x30343d));else{const hc=0xf1c9a5;if(W[it.id].melee){g.scale.setScalar(1.5);g.position.set(-.05,.05,0);g.rotation.set(.1,.45,-.15);mk(.075,.08,.085,0xc9976f,-.015,-.005,.035,vm,false);mk(.08,.08,.22,0x30343d,.02,-.055,.17,vm,false);}else{mk(.07,.07,.16,hc,.0,-.07,.05,vm,false);mk(.07,.07,.14,hc,-.04,-.12,-W[it.id].len*.4,vm,false);}}
+ if(g.userData.rh)g.add(buildArms(g.userData,0x30343d));else{if(W[it.id].melee){g.scale.setScalar(1.5);g.position.set(-.05,.05,0);g.rotation.set(.1,.45,-.15);vm.add(buildKarambitHand());}else{const hc=0xf1c9a5;mk(.07,.07,.16,hc,.0,-.07,.05,vm,false);mk(.07,.07,.14,hc,-.04,-.12,-W[it.id].len*.4,vm,false);}}
  vm.traverse(o=>{if(o.isMesh)o.renderOrder=999;});camera.add(vm);vm.position.set(.22,-.2,-.45);}
 let inspT=0;
 function updVM(dt){if(!vm||!me)return;const e=me,w=W[e.inv[e.slot].id];vmKick=Math.max(0,vmKick-dt*9);
