@@ -40,3 +40,22 @@ Estas especialidades devem ser aplicadas em toda alteração do projeto. São ch
 - Verificação estática: scripts JavaScript do Worker e frontend passaram pela análise sintática. A ligação D1 do Worker foi confirmada via configuração Cloudflare.
 - Pendente antes de declarar a etapa concluída: testar cadastro/login/recuperação/salvamento no navegador, ativar a conta proprietária com o código privado e confirmar publicação do Pages.
 - As configurações personalizadas de salas, IA autoritativa de bots e loja de armas por rodada continuam em desenvolvimento e não devem ser consideradas concluídas.
+
+
+## Registro de atualização — 2026-12-24 (loja tática e partidas online)
+- Loja de armas da fase de compra reformulada para o modo competitivo por rodadas: a compra permanece aberta no início de cada rodada, com botão de pronto liberado após a contagem regressiva.
+- Cursor do mouse permanece livre durante a fase de compra; o pointer lock é solicitado novamente pelo clique do jogador ao entrar na rodada. A perda de pointer lock durante a loja não abre o menu de pausa.
+- Partidas por rodadas agora aceitam limite total de 15 ou 30 rodadas, enviado pelo cliente e validado no Durable Object. O fim da partida considera o placar de rodadas ao atingir o limite.
+- Compras online de armas, proteção e utilitários passam pelo servidor, que valida fase de compra, item permitido e saldo. Créditos de vitória/derrota são concedidos no servidor e o saldo/equipamento é sincronizado no início da próxima rodada.
+- Auditorias desta alteração, executadas individualmente:
+  1. **Code Inspector:** JavaScript do frontend passou em `new Function`; Worker passou em verificação sintática após normalização dos exports/import do runtime Cloudflare. Sem build bundler separado.
+  2. **3D Model Inspector:** revisão de escopo; nenhuma malha, GLB/GLTF, escala ou pivô foi alterado. Não foi feito teste visual de modelos.
+  3. **Graphics Master:** revisão de escopo; sem alteração de shaders, luzes ou pós-processamento. Não foi feito teste visual em gameplay.
+  4. **Performance Engineer:** revisão estática; sem nova geometria ou loop de render. FPS/memória não foram medidos em navegador/PC real.
+  5. **Character Specialist:** revisão de escopo; rigs, personagens, mãos e animações não foram alterados.
+  6. **Gameplay Tester:** fluxo de compra, contagem de rodadas e transições foram inspecionados estaticamente; partida local/online real não foi jogada.
+  7. **Network Engineer:** compras e saldo passaram a usar mensagens validadas no Durable Object; não foi realizado teste com dois clientes conectados.
+  8. **Security Auditor:** servidor valida fase, whitelist e saldo nas compras; disparos online são limitados às armas possuídas (com karambit permitido). Testes de abuso/penetração não foram executados.
+  9. **UI/UX Inspector:** seletor 15/30 e liberação do cursor na loja foram verificados no código; não houve teste manual de clique em todos os mapas/dispositivos.
+  10. **QA Director:** sintaxe verificada, commits e deploys registrados; regressão visual, multiplayer de dois clientes e teste real de compra continuam pendentes.
+- Publicação: Pages `wfire` e Worker `w-fire-multiplayer` atualizados em 2026-12-24. Testes reais de navegador e partida ainda necessários antes de declarar a funcionalidade integralmente aprovada.
