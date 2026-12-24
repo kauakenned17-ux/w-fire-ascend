@@ -851,7 +851,7 @@ function buildKarambit(){const g=new THREE.Group(),m=(c,me,ro)=>new THREE.MeshSt
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.027,.009,8,18),m(0xd9a93a,.7,.35));ring.position.set(-.168,-.028,.004);
  const k=new THREE.Group();k.add(bl,hd,ring);k.rotation.y=Math.PI/2;k.position.set(0,0,-.06);const tilt=new THREE.Group();tilt.add(k);tilt.rotation.x=.25;g.add(tilt);return g;}
 function buildGunProcedural(id,col,hd){if(id==='karambit')return buildKarambit();if(hd){try{return applyCamo(buildHD(id,col));}catch(e){console.error(e);}}return buildGunLo(id,col);}
-const GLB_WEAPONS={ar:'m4a1.glb',dmr:'scar-l_assault_rifle_lowpoly_game_ready_3d_model.glb',zip:'beretta_pmx_pmxs_comune.glb',storm:'low_poly_ak47.glb',karambit:'red_ps1_karambit.glb'};
+const GLB_WEAPONS={ar:'m4a1.glb',dmr:'scar-l_assault_rifle_lowpoly_game_ready_3d_model.glb',zip:'beretta_pmx_pmxs_comune.glb',storm:'low_poly_ak47.glb',karambit:'red_ps1_karambit.glb',pulse:'assets/pistol.glb',hex:'assets/pistol.glb',wasp:'assets/pistol.glb',bal9:'assets/submachine-gun.glb',sting:'assets/submachine-gun.glb',breach:'assets/pump-shotgun.glb',scatter:'assets/pump-shotgun.glb',bolt:'assets/sniper-rifle.glb',hawk:'assets/sniper-rifle.glb'};
 // Cada arquivo foi inspecionado pelo seu bounding box e estrutura GLTF.
 // A direção do cano/lâmina não é igual em todos: não aplicar uma rotação global.
 const GLB_ORIENTATION={
@@ -894,7 +894,7 @@ function prepareWeaponGLB(src,id){const model=src.clone(true);
  model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;if(o.material){o.material.needsUpdate=true;}}});return model;}
 function addPhysicalRedDot(model,id){
  // A mira é um acessório 3D circular montado no trilho superior do modelo GLB.
- if(id==='karambit'||!['ar','dmr','zip','storm'].includes(id))return;
+ if(id==='karambit'||!['ar','dmr','zip','storm','pulse','hex','wasp','bal9','sting','breach','scatter','bolt','hawk'].includes(id))return;
  model.updateMatrixWorld(true);
  const box=new THREE.Box3().setFromObject(model),size=box.getSize(V3());
  if(!Number.isFinite(size.x)||size.x<=0||size.y<=0||size.z<=0)return;
@@ -923,10 +923,10 @@ function addPhysicalRedDot(model,id){
  optic.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
  model.add(optic);
 }
-function attachWeaponGLB(holder,id){const file=GLB_WEAPONS[id];if(!file||!window.THREE?.GLTFLoader)return;
+function attachWeaponGLB(holder,id){const file=GLB_WEAPONS[id];if(!file||!window.THREE?.GLTFLoader)return;const assetPath=file.startsWith('assets/')?'./'+file:'./assets/models/'+file;
  const apply=src=>{if(!holder)return;const flash=holder.userData.flash;while(holder.children.length)holder.remove(holder.children[0]);const model=prepareWeaponGLB(src,id);if(id!=='karambit')addPhysicalRedDot(model,id);holder.add(model);if(flash)holder.add(flash);holder.userData.flash=flash;holder.userData.glb=true;};
  if(GLB_CACHE[file]){apply(GLB_CACHE[file]);return;}(GLB_WAITERS[file]||(GLB_WAITERS[file]=[])).push(apply);
- if(!glbLoader)glbLoader=new THREE.GLTFLoader();glbLoader.load('./assets/models/'+file,g=>{GLB_CACHE[file]=g.scene;for(const fn of GLB_WAITERS[file]||[])fn(g.scene);delete GLB_WAITERS[file];},undefined,e=>console.warn('Falha ao carregar modelo 3D:',file,e));}
+ if(!glbLoader)glbLoader=new THREE.GLTFLoader();glbLoader.load(assetPath,g=>{GLB_CACHE[file]=g.scene;for(const fn of GLB_WAITERS[file]||[])fn(g.scene);delete GLB_WAITERS[file];},undefined,e=>console.warn('Falha ao carregar modelo 3D:',file,e));}
 function buildGun(id,col,hd){const g=buildGunProcedural(id,col,hd);attachWeaponGLB(g,id);return g;}
 function buildHD(id,skin){
  const d=D[id],k=d.k,g=new THREE.Group(),ud=g.userData;const dark=0x1b1e25,steel=0x5a606d,poly=0x14161b,wood=0x4a3624,glass=0x7fd8ff;let muz=.1,sy=.07,fy=.02;
@@ -1304,7 +1304,23 @@ function tryFire(e){const it=e.inv[e.slot],w=W[it.id];if(e.reload>0||now<e.nextF
  fireWeapon(e);const rm=e.isMe?(S.adm.rate||1):1;if(w.burst){e.burst--;e.nextFire=now+(e.burst>0?.065:60/w.rpm*1.6)/rm;}else e.nextFire=now+60/w.rpm/rm;return true;}
 
 /* ---- grenades ---- */
-function throwNade(e,type,vel){const p=eyeOf(e);const m=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),mat(type==='frag'?0x37c97a:type==='smoke'?0xaaaaaa:0xffffff));fxGroup.add(m);m.position.copy(p);nades.push({m,p,v:vel,t:type==='smoke'?1.4:2.1,type,o:e});}
+let GRENADE_TEMPLATE=null,GRENADE_LOADING=false;
+function loadGrenadeTemplate(){
+ if(GRENADE_TEMPLATE||GRENADE_LOADING||!window.THREE?.GLTFLoader)return;
+ GRENADE_LOADING=true;if(!glbLoader)glbLoader=new THREE.GLTFLoader();
+ glbLoader.load('./assets/hand-grenade.glb',g=>{
+  const source=g.scene;source.updateMatrixWorld(true);
+  const b=new THREE.Box3().setFromObject(source),sz=b.getSize(V3()),center=b.getCenter(V3()),max=Math.max(sz.x,sz.y,sz.z,.0001);
+  GRENADE_TEMPLATE=new THREE.Group();GRENADE_TEMPLATE.add(source);source.position.sub(center);source.scale.multiplyScalar(.24/max);
+  GRENADE_TEMPLATE.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
+  for(const n of nades){const replacement=GRENADE_TEMPLATE.clone(true);replacement.position.copy(n.p);fxGroup.remove(n.m);n.m=replacement;fxGroup.add(replacement);}
+ },undefined,e=>{GRENADE_LOADING=false;console.warn('Falha ao carregar granada GLB; mantendo fallback.',e);});
+}
+function throwNade(e,type,vel){
+ const p=eyeOf(e);loadGrenadeTemplate();
+ const m=GRENADE_TEMPLATE?GRENADE_TEMPLATE.clone(true):new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),mat(type==='frag'?0x37c97a:type==='smoke'?0xaaaaaa:0xffffff));
+ fxGroup.add(m);m.position.copy(p);nades.push({m,p,v:vel,t:type==='smoke'?1.4:2.1,type,o:e});
+}
 function myThrow(){const t=me.us;if(!me.utils[t]||me.dead)return;me.utils[t]--;const d=dirOf(me.yaw,me.pitch),v=d.multiplyScalar(17).add(V3(me.vx*.5,3.5,me.vz*.5)),p=eyeOf(me);netSend({type:'nade',kind:t,p:{x:p.x,y:p.y,z:p.z},v:{x:v.x,y:v.y,z:v.z}});throwNade(me,t,v);sfx.swap();}
 function updNades(dt){for(let i=nades.length-1;i>=0;i--){const n=nades[i];n.t-=dt;n.v.y-=GRAV*dt;const np=n.p.clone().addScaledVector(n.v,dt);
   const fe={pos:np,r:.12,h:.24};fe.pos=V3(np.x,np.y-.12,np.z);
