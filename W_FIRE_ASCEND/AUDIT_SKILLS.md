@@ -19,3 +19,12 @@ Estas especialidades devem ser aplicadas em toda alteração do projeto. São ch
 - Nunca declarar um teste visual, multiplayer ou de desempenho como aprovado sem executá-lo.
 - Corrigir primeiro falhas críticas e regressões; depois otimizações e melhorias.
 - Registrar alterações e limitações no relatório de cada rodada.
+
+
+## Registro de atualização — 2026-12-24
+- Dano local e multiplayer reduzido em 20%, mantendo a diferença entre armas.
+- Slots 1, 2 e 3 conectados à seleção de arma; loadout local passa a iniciar com faca, primária e secundária quando o modo permite.
+- Áudio de disparo recebeu camadas adicionais de grave e reverberação curta.
+- Espera artificial de matchmaking local reduzida.
+- Perfil gráfico mais leve e limites adaptativos para hardware modesto.
+- Validação realizada: sintaxe do script principal conferida; publicação do Worker multiplayer confirmada. Testes visuais, FPS real no PC e partida com dois clientes ainda precisam de validação no navegador.
