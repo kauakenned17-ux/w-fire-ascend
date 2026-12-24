@@ -703,9 +703,9 @@ const GLB_WEAPONS={ar:'m4a1.glb',dmr:'scar-l_assault_rifle_lowpoly_game_ready_3d
 const GLB_CACHE={},GLB_WAITERS={};let glbLoader=null;
 function prepareWeaponGLB(src,id){const model=src.clone(true);const box=new THREE.Box3().setFromObject(model),size=box.getSize(V3()),center=box.getCenter(V3());
  let axis='z',max=size.z;if(size.x>max){axis='x';max=size.x;}if(size.y>max){axis='y';max=size.y;}
- if(axis==='x')model.rotation.y=Math.PI/2;else if(axis==='y')model.rotation.x=-Math.PI/2;
- else if(size.z>0&&model.userData.frontPositiveZ)model.rotation.y=Math.PI;
- model.position.sub(center);const target=(W[id]&&W[id].len)||.6;model.scale.multiplyScalar(target/Math.max(max,.0001));
+ if(axis==='x')model.rotation.y+=Math.PI/2;else if(axis==='y')model.rotation.x-=Math.PI/2;
+ model.updateMatrixWorld(true);const fitted=new THREE.Box3().setFromObject(model),fsize=fitted.getSize(V3()),fcenter=fitted.getCenter(V3());
+ model.position.sub(fcenter);const target=(W[id]&&W[id].len)||.6;model.scale.multiplyScalar(target/Math.max(fsize.x,fsize.y,fsize.z,.0001));
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.needsUpdate=true;}}});return model;}
 function attachWeaponGLB(holder,id){const file=GLB_WEAPONS[id];if(!file||!window.THREE?.GLTFLoader)return;
  const apply=src=>{if(!holder)return;const flash=holder.userData.flash;while(holder.children.length)holder.remove(holder.children[0]);holder.add(prepareWeaponGLB(src,id));if(flash)holder.add(flash);holder.userData.flash=flash;holder.userData.glb=true;};
