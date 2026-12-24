@@ -1369,15 +1369,30 @@ function roundPrice(id){return ({pulse:0,sting:900,zip:1100,bal9:1300,breach:150
 function beginRoundLive(){if(!M?.mode.rounds||M.phase!=='buy'||M.phaseT>0)return;if(multiMatchActive){lockPtr();netSend({type:'round_live'});return;}M.phase='live';M.phaseT=100;for(const o of ents)if(o.isBot&&o.armT>0)o.armT=1;const b=document.getElementById('roundbuy');if(b)b.hidden=true;lockPtr();msg('ROUND '+M.round+' — COMBATA!',2);}
 function showRoundResult(winner){
  const prior=document.getElementById('roundresult');if(prior)prior.remove();
- const team=ents.filter(e=>e.team===winner);
+ const team=winner===-1?[]:ents.filter(e=>e.team===winner);
  const mvp=[...team].sort((a,b)=>(b.roundKills*3+b.roundAssists*2+b.roundHS)-(a.roundKills*3+a.roundAssists*2+a.roundHS))[0];
+ const title=winner===-1?'ROUND EMPATADO':winner===0?'FIRE VENCEU':'ASCEND VENCEU';
+ const titleColor=winner===-1?'#eef3ff':winner===0?'#ff9b73':'#8fc7ff';
  const box=document.createElement('div');box.id='roundresult';box.style.cssText='position:fixed;z-index:1100;left:50%;top:18%;transform:translateX(-50%);width:min(520px,92vw);padding:18px 22px;background:#08131fee;border:1px solid #ed7048;border-radius:12px;color:#fff;text-align:center;box-shadow:0 16px 55px #000b;pointer-events:none;font-family:Arial';
- box.innerHTML=`<div style="font-size:12px;letter-spacing:3px;color:#ff9b73;font-weight:800">FIM DO ROUND ${M.round}</div><h2 style="margin:7px 0;color:${winner===0?'#ff9b73':'#8fc7ff'}">${winner===0?'FIRE VENCEU':'ASCEND VENCEU'}</h2><div style="font-size:25px;font-weight:900">${M.roundWins[0]} — ${M.roundWins[1]}</div><div style="margin-top:12px;padding-top:10px;border-top:1px solid #ffffff24"><small style="color:#aab9c9;letter-spacing:2px">MVP DO ROUND</small><div style="font-size:19px;font-weight:800;margin-top:4px">${mvp?mvp.name:'—'}</div><small>${mvp?`${mvp.roundKills} abates · ${mvp.roundAssists} assistências · ${mvp.roundHS} headshots`:''}</small></div>`;
+ box.innerHTML=`<div style="font-size:12px;letter-spacing:3px;color:#ff9b73;font-weight:800">FIM DO ROUND ${M.round}</div><h2 style="margin:7px 0;color:${titleColor}">${title}</h2><div style="font-size:25px;font-weight:900">${M.roundWins[0]} — ${M.roundWins[1]}</div><div style="margin-top:12px;padding-top:10px;border-top:1px solid #ffffff24"><small style="color:#aab9c9;letter-spacing:2px">MVP DO ROUND</small><div style="font-size:19px;font-weight:800;margin-top:4px">${mvp?mvp.name:'—'}</div><small>${mvp?`${mvp.roundKills} abates · ${mvp.roundAssists} assistências · ${mvp.roundHS} headshots`:''}</small></div>`;
  document.body.appendChild(box);setTimeout(()=>{if(box.isConnected)box.remove();},2800);
 }
-function finishRound(winner){if(!M?.mode.rounds||M.phase!=='live')return;M.phase='between';M.phaseT=3;M.roundWins[winner]++;M.tscore[winner]++;const reward=(me.team===winner)?3250:1900;if(!multiMatchActive)M.economy+=reward+(M.roundKills*200);showRoundResult(winner);msg((me.team===winner?'ROUND VENCIDO':'ROUND PERDIDO')+' · +$'+reward,2.5);if(M.round>=M.roundLimit){const champ=M.roundWins[0]===M.roundWins[1]?-1:(M.roundWins[0]>M.roundWins[1]?0:1);endMatch(champ===me.team,champ===-1?'Série empatada':champ===me.team?'Sua equipe venceu a série!':'Equipe adversária venceu a série');return;} }
+function finishRound(winner){
+ if(!M?.mode.rounds||M.phase!=='live')return;
+ M.phase='between';M.phaseT=3;
+ if(winner===0||winner===1){M.roundWins[winner]++;M.tscore[winner]++;}
+ const reward=winner===-1?2400:(me.team===winner?3250:1900);
+ if(!multiMatchActive)M.economy+=reward+(M.roundKills*200);
+ showRoundResult(winner);
+ msg((winner===-1?'ROUND EMPATADO':me.team===winner?'ROUND VENCIDO':'ROUND PERDIDO')+' · +$'+reward,2.5);
+ if(M.round>=M.roundLimit){
+  const champ=M.roundWins[0]===M.roundWins[1]?-1:(M.roundWins[0]>M.roundWins[1]?0:1);
+  endMatch(champ===-1?null:champ===me.team,champ===-1?'Série empatada':champ===me.team?'Sua equipe venceu a série!':'Equipe adversária venceu a série');
+  return;
+ }
+}
 function resetRound(){M.round++;M.roundKills=0;for(const e of ents){e.roundKills=0;e.roundAssists=0;e.roundDeaths=0;e.roundHS=0;if(e.mesh){e.mesh.visible=true;e.mesh.rotation.x=0;e.mesh.position.y=0;}e.dead=false;e.hp=maxHp(e);e.deathT=0;e.respT=0;e.protect=1.5;e.dmgLog={};e.dmgT={};e.armor=0;e.helmet=false;e.utils={frag:1,smoke:0,flash:0};e.heals=0;spawnEnt(e);e.inv=e.isMe?[knife()]:[knife(),gunItem('pulse')];e.armT=13;e.slot=0;e.reload=0;e.equipT=.35;if(e.isMe)buildVM();else rebuildGun(e);}M.phase='buy';M.phaseT=12;showBuyPhase();}
-function endMatch(win,label){if(M.over)return;M.over=true;M.endT=1.6;M.win=win;M.label=label;if(win)sfx.win();else sfx.lose();}
+function endMatch(win,label){if(M.over)return;M.over=true;M.endT=1.6;M.win=win;M.label=label;if(win===true)sfx.win();else if(win===false)sfx.lose();}
 function clearDroppedWeapons(){for(const d of droppedWeapons){if(d.mesh&&d.mesh.parent)d.mesh.parent.remove(d.mesh);}droppedWeapons=[];}
 function finishMatch(){const rr=document.getElementById('roundresult');if(rr)rr.remove();const rb=document.getElementById('roundbuy');if(rb)rb.remove();clearDroppedWeapons();removeRemoteAvatars();restoreAdm();multiMatchActive=false;state='end';unlockPtr();showHUD(false);$('#touch').hidden=true;const m=M.mode;
  const xp=me.kills*10+me.assists*5+me.hsK*3+20+(M.win?60:0),coins=me.kills*3+10+(M.win?50:0);
