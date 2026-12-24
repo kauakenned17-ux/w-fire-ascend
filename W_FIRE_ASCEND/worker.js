@@ -207,7 +207,7 @@ export class GameRoom extends DurableObject {
     if(kind==="weapon"&&!WEAPONS[item])return this.send(ws,{type:"buy_result",ok:false,message:"Arma indisponível."});
     if((p.money||0)<cost)return this.send(ws,{type:"buy_result",ok:false,message:"Créditos insuficientes."});
     p.money=(p.money||0)-cost;
-    if(kind==="weapon"){p.ownedWeapons=Array.isArray(p.ownedWeapons)?p.ownedWeapons:["pulse"];if(!p.ownedWeapons.includes(item))p.ownedWeapons.push(item);p.currentWeapon=item;p.w=item;}
+    if(kind==="weapon"){p.ownedWeapons=Array.isArray(p.ownedWeapons)?p.ownedWeapons:["pulse"];p.ownedWeapons=[...p.ownedWeapons.filter(id=>id!==item),item].slice(-2);p.currentWeapon=item;p.w=item;}
     if(kind==="gear"){if(item==="vest")p.armor=100;else p.helmet=true;}
     if(kind==="utility"){p.nades=Array.isArray(p.nades)?p.nades:[];p.nades.push(item);}
     ws.serializeAttachment(p);this.send(ws,{type:"buy_result",ok:true,money:p.money,weapon:kind==="weapon"?item:null,kind,item,armor:p.armor,helmet:p.helmet,nades:p.nades,message:"Compra confirmada."});
