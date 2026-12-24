@@ -1086,7 +1086,7 @@ function startMatch(modeId,mapId,diffId){
   const att=[0,1].map(t=>ents.filter(e=>e.team===t&&e.isBot)[0]);att.forEach(a=>{if(a)a.ai.att=1;});}
  if(mode.br){M.zone={phase:0,t:mode.drop?55:25,shrinking:false,r0:map.size*.75,r1:map.size*.45,c:V3(rnd(-20,20),0,rnd(-20,20)),mesh:null};
   const zm=new THREE.Mesh(new THREE.CylinderGeometry(1,1,70,56,1,true),new THREE.MeshBasicMaterial({color:0xff3050,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false}));zm.position.y=30;mapGroup.add(zm);M.zone.mesh=zm;M.zone.r=M.zone.r0;
-  const nl=mode.drop?46:30;const realRandom=Math.random;if(multiMatchActive&&netMatch)Math.random=mulberry(hash(netMatch.id));for(let i=0;i<nl;i++){const p=map.ffa[i%map.ffa.length];const heal=i%4===0;const tr=Math.random(),w=tr<.2?pick(['bolt','dmr','hawk','storm']):tr<.55?pick(['ar','burst','sting','scatter']):pick(['zip','bal9','breach','wasp']);const m=mkLoot(heal,tr<.2?2:tr<.55?1:0);m.position.set(p.x+rnd(-1.5,1.5),p.y||0,p.z+rnd(-1.5,1.5));pickups.push({m,heal,w,y:p.y||0});}Math.random=realRandom;}
+  const nl=mode.drop?46:30;const realRandom=Math.random;if(multiMatchActive&&netMatch)Math.random=mulberry(hash(netMatch.id));for(let i=0;i<nl;i++){const p=map.ffa[i%map.ffa.length];const heal=i%4===0;if(!heal)continue;const tr=Math.random(),m=mkLoot(true,tr<.2?2:tr<.55?1:0);m.position.set(p.x+rnd(-1.5,1.5),p.y||0,p.z+rnd(-1.5,1.5));pickups.push({m,heal:true,y:p.y||0});}Math.random=realRandom;}
  spawnGroundWeapons();
  if(mode.drop)startDrop();else plane=null;
  pausedInput=false;Object.assign(inp,{f:0,b:0,l:0,r:0,jump:false,crouch:false,sprint:false,fire:false,ads:false,edge:false,jx:0,jy:0});tsprint=false;crouchTog=false;swapReq=0;healReq=0;nadeReq=0;slideT=0;
@@ -1682,7 +1682,7 @@ let remoteAvatars=new Map(),multiSendClock=0,multiMatchActive=false;
 function removeRemoteAvatar(id){const a=remoteAvatars.get(id);if(a&&a.mesh)scene.remove(a.mesh);remoteAvatars.delete(id);}
 function removeRemoteAvatars(){for(const id of [...remoteAvatars.keys()])removeRemoteAvatar(id);}
 function receiveRemoteCombatEvent(d){if(!d||!multiPlayer||!M||!me)return;const mine=d.targetId===multiPlayer.id;
- if(d.shooterId===multiPlayer.id&&!mine){hitmark(!!d.head,!!d.killed);if(d.killed){me.kills++;if(d.head)me.hsK++;me.score++;sfx.kill();msg(d.head?'ELIMINAÇÃO · HEADSHOT':'ELIMINADO',1.2);}}
+ if(d.shooterId===multiPlayer.id&&!mine){const target=remoteAvatars.get(d.targetId);if(target&&target.mesh)dmgNum({pos:target.mesh.position,h:1.7},d.amount,!!d.head);hitmark(!!d.head,!!d.killed);if(d.killed){me.kills++;if(d.head)me.hsK++;me.score++;sfx.kill();msg(d.head?'ELIMINAÇÃO · HEADSHOT':'ELIMINADO',1.2);}}
  if(mine&&!me.dead){me.hp=Math.max(0,Math.min(me.hp-d.amount,d.targetHp));me.hitT=now;sfx.hurt();dmgInd(null);if(d.killed||me.hp<=0){me.hp=0;netDeath=!!d.killed;if(d.killed)netLife=d.targetLife;killEnt(me,null,false);netDeath=false;}}
  if(d.killed&&!mine){const av=remoteAvatars.get(d.targetId);if(av){av.dead=true;av.mesh.visible=false;}}
  if(d.scores&&M.mode.t==='team')M.tscore=d.scores.slice();
