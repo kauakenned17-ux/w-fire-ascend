@@ -1436,7 +1436,7 @@ async function startMatch(modeId,mapId,diffId){
  if(mode.br){M.zone={phase:0,t:mode.drop?55:25,shrinking:false,r0:map.size*.75,r1:map.size*.45,c:V3(rnd(-20,20),0,rnd(-20,20)),mesh:null};
   const zm=new THREE.Mesh(new THREE.CylinderGeometry(1,1,70,56,1,true),new THREE.MeshBasicMaterial({color:0xff3050,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false}));zm.position.y=30;mapGroup.add(zm);M.zone.mesh=zm;M.zone.r=M.zone.r0;
   const serverLoot=multiMatchActive&&netMatch&&Array.isArray(netMatch.lootPoints)?netMatch.lootPoints:null;if(serverLoot){for(const p of serverLoot){const tr=Math.random(),m=mkLoot(true,tr<.2?2:tr<.55?1:0);m.position.set(p.x,p.y||0,p.z);pickups.push({m,heal:true,y:p.y||0});}}else{const nl=mode.drop?46:30;for(let i=0;i<nl;i++){const p=map.ffa[i%map.ffa.length];const heal=i%4===0;if(!heal)continue;const tr=Math.random(),m=mkLoot(true,tr<.2?2:tr<.55?1:0);m.position.set(p.x+rnd(-1.5,1.5),p.y||0,p.z+rnd(-1.5,1.5));pickups.push({m,heal:true,y:p.y||0});}}}
- if(me?.inv?.length){$('#load').hidden=false;$('#loadt').textContent='Preparando modelos 3D das armas...';try{await preloadWeaponGLBs(me.inv.map(x=>x.id));}catch(e){console.warn('Pré-carregamento de armas falhou:',e);}$('#load').hidden=true;}
+ if(me?.inv?.length){$('#load').hidden=false;try{await preloadWeaponGLBs(me.inv.map(x=>x.id));}catch(e){console.warn('Pré-carregamento de armas falhou:',e);}$('#load').hidden=true;}
  spawnGroundWeapons();
  if(mode.drop)startDrop();else plane=null;
  pausedInput=false;Object.assign(inp,{f:0,b:0,l:0,r:0,jump:false,crouch:false,sprint:false,fire:false,ads:false,edge:false,jx:0,jy:0});tsprint=false;crouchTog=false;swapReq=0;healReq=0;nadeReq=0;slideT=0;
