@@ -156,7 +156,8 @@ select,input[type=text]{border-radius:10px}
 #topobj{border-radius:10px;background:#0f1626a0}
 #util div+div{font-size:11px;opacity:.65}
 #msg{font-size:30px}
-#rdot{position:absolute;left:50%;top:50%;width:calc(var(--rds,6)*1px);height:calc(var(--rds,6)*1px);margin:calc(var(--rds,6)*-.5px) 0 0 calc(var(--rds,6)*-.5px);border-radius:50%;background:var(--rd,#ff2a2a);box-shadow:0 0 3px 1px var(--rd,#ff2a2a),0 0 9px 3px #ff2a2a50}
+#rdot{position:absolute;left:50%;top:50%;width:calc(var(--rds,4)*1px);height:calc(var(--rds,4)*1px);transform:translate(-50%,-50%);margin:0;border:1px solid #fff9;border-radius:50%;background:var(--rd,#ff2a2a);box-shadow:0 0 2px 1px #000,0 0 5px 1px var(--rd,#ff2a2a);pointer-events:none}
+#rdot:after{content:'';position:absolute;inset:-4px;border:1px solid color-mix(in srgb,var(--rd,#ff2a2a) 60%,transparent);border-radius:50%;}
 .dn{position:absolute;left:0;top:0;font-family:var(--fd);font-weight:700;pointer-events:none;text-shadow:0 2px 0 #000,0 0 6px #000a;-webkit-text-stroke:1px #000}
 .dn.bd{color:#ffd93b;font-size:22px}.dn.hd{color:#ff3b3b;font-size:32px}
 .tb{background:#ffffff26;border:2px solid #ffffff66;font-family:var(--fd)}
@@ -594,7 +595,7 @@ function initGL(){
  hemi=new THREE.HemisphereLight(0xdfeeff,0x4a5070,1.15);scene.add(hemi);flashL=new THREE.PointLight(0xffc860,0,16,2);scene.add(flashL);sun=new THREE.DirectionalLight(0xfff0d8,.7);sun.castShadow=true;scene.add(sun,sun.target);
  const sc=sun.shadow.camera;sc.left=-58;sc.right=58;sc.top=58;sc.bottom=-58;sc.near=1;sc.far=190;sun.shadow.bias=-.00045;sun.shadow.radius=3;
  mapGroup=new THREE.Group();scene.add(mapGroup);fxGroup=new THREE.Group();scene.add(fxGroup);applyQuality();return true;}
-function applyQuality(){if(!renderer)return;const q=ql(),lowEnd=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);renderer.setPixelRatio(Math.max(.3,Math.min(lowEnd?.78:1.75,(devicePixelRatio||1)*q.pr*S.resScale)));renderer.setSize(innerWidth,innerHeight,false);
+function applyQuality(){if(!renderer)return;const q=ql(),lowEnd=(navigator.deviceMemory&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);renderer.setPixelRatio(Math.max(.5,Math.min(lowEnd?.82:1.35,(devicePixelRatio||1)*q.pr*S.resScale)));renderer.setSize(innerWidth,innerHeight,false);
  const sh=S.shadows&&q.sh>0&&!lowEnd;renderer.shadowMap.enabled=sh;sun.castShadow=sh;if(sh){sun.shadow.mapSize.set(q.sh,q.sh);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
  camera.far=Math.min(S.renderDist,lowEnd?135:S.renderDist);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(scene.fog)scene.fog.far=S.renderDist;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true;});}
 addEventListener('resize',()=>{if(renderer)applyQuality();});
@@ -874,9 +875,11 @@ function loadSoldierTemplate(){
 }
 function setSoldierAction(ud,name){
  if(!ud?.mixer||!ud.actions)return;
- const next=ud.actions[name]||ud.actions.carry||ud.actions.idle;if(!next)return;
- if(ud.currentAction===next)return;
- const prev=ud.currentAction;ud.currentAction=next;next.reset().fadeIn(.2).play();if(prev)prev.fadeOut(.2);
+ const next=ud.actions[name]||ud.actions.idle||ud.actions.carry;if(!next)return;
+ if(ud.currentAction===next){next.setEffectiveTimeScale(name==='sprint'?1.12:name==='jog'?1.02:1);return;}
+ const prev=ud.currentAction;ud.currentAction=next;
+ next.enabled=true;next.setEffectiveWeight(1);next.setEffectiveTimeScale(name==='sprint'?1.12:name==='jog'?1.02:1);
+ next.reset().fadeIn(.16).play();if(prev)prev.fadeOut(.16);
 }
 function prepareWeaponGLB(src,id){const model=src.clone(true);
  const orient=GLB_ORIENTATION[id]||{axis:'z',angle:0};
@@ -888,7 +891,7 @@ function prepareWeaponGLB(src,id){const model=src.clone(true);
  if(orient.flipY!==false)model.rotation.y+=Math.PI;
  model.updateMatrixWorld(true);const fitted=new THREE.Box3().setFromObject(model),fsize=fitted.getSize(V3()),fcenter=fitted.getCenter(V3());
  model.position.sub(fcenter);const target=(W[id]&&W[id].len)||.6;model.scale.multiplyScalar(target/Math.max(fsize.x,fsize.y,fsize.z,.0001));
- model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.needsUpdate=true;}}});return model;}
+ model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;if(o.material){o.material.needsUpdate=true;}}});return model;}
 function attachWeaponGLB(holder,id){const file=GLB_WEAPONS[id];if(!file||!window.THREE?.GLTFLoader)return;
  const apply=src=>{if(!holder)return;const flash=holder.userData.flash;while(holder.children.length)holder.remove(holder.children[0]);holder.add(prepareWeaponGLB(src,id));if(flash)holder.add(flash);holder.userData.flash=flash;holder.userData.glb=true;};
  if(GLB_CACHE[file]){apply(GLB_CACHE[file]);return;}(GLB_WAITERS[file]||(GLB_WAITERS[file]=[])).push(apply);
@@ -1047,8 +1050,16 @@ function buildCharMC(col,acc,wid,skin){const g=new THREE.Group(),legs=[];
 function buildSoldierChar(col,acc,wid,skin){
  const g=new THREE.Group(),rig=THREE.SkeletonUtils.clone(SOLDIER_TEMPLATE);
  rig.rotation.y=Math.PI;rig.scale.setScalar(.9);g.add(rig);
- const mixer=new THREE.AnimationMixer(rig),actions={};
- for(const clip of SOLDIER_ANIMS){const key=clip.name.toLowerCase().replace(/[^a-z0-9_]+/g,'_');actions[key]=mixer.clipAction(clip);}
+ const mixer=new THREE.AnimationMixer(rig),actions={},clipByName={};
+ for(const clip of SOLDIER_ANIMS){const key=clip.name.toLowerCase().replace(/[^a-z0-9_]+/g,'_');const act=mixer.clipAction(clip);actions[key]=act;clipByName[key]=act;}
+ const findClip=(re)=>{const k=Object.keys(clipByName).find(n=>re.test(n));return k?clipByName[k]:null;};
+ actions.idle=findClip(/idle|stand|carry|hold|weapon/)||Object.values(clipByName)[0]||null;
+ actions.carry=actions.idle;
+ actions.walk=findClip(/walk|walking/)||findClip(/jog|run/ )||actions.idle;
+ actions.jog=findClip(/jog|run|running/)||actions.walk;
+ actions.sprint=findClip(/sprint|run/)||actions.jog;
+ actions.crouch=findClip(/crouch|duck/)||actions.idle;
+ actions.crouch_walk=findClip(/crouch.*walk|walk.*crouch/)||actions.crouch;
  const hand=rig.getObjectByName('mixamorig:RightHand')||rig.getObjectByName('hand_R')||rig;
  const gun=buildGun(wid,skin||acc);gun.position.set(0,0,-.025);gun.rotation.set(-Math.PI/2,0,Math.PI/2);gun.scale.setScalar(.82);hand.add(gun);
  const mark=new THREE.Mesh(new THREE.OctahedronGeometry(.11),new THREE.MeshBasicMaterial({color:col,depthTest:false,transparent:true,fog:false}));
@@ -1060,7 +1071,7 @@ function replaceEntityWithSoldier(e){
  if(!SOLDIER_TEMPLATE||!e?.mesh)return;
  const old=e.mesh,visible=old.visible,pos=old.position.clone(),rot=old.rotation.clone(),scale=old.scale.clone(),espVisible=old.userData.esp?.visible;
  const mesh=buildChar(teamCol(e.team),0xffffff,e.inv?.[e.slot]?.id||'pulse',e.isMe?CAT.skin[P.eq.skin].c:teamCol(e.team));
- mesh.traverse(o=>{if(o.isMesh)o.castShadow=!e.isMe;});
+ mesh.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
  if(old.userData.esp){const esp=new THREE.Mesh(new THREE.BoxGeometry(.9,1.9,.9),new THREE.MeshBasicMaterial({color:0xff3050,wireframe:true,depthTest:false,transparent:true,fog:false}));esp.position.y=.95;esp.renderOrder=998;esp.visible=!!espVisible;mesh.add(esp);mesh.userData.esp=esp;}
  if(mesh.userData.mark)mesh.userData.mark.visible=!!old.userData.mark?.visible;
  mesh.position.copy(pos);mesh.rotation.copy(rot);mesh.scale.copy(scale);mesh.visible=visible;
@@ -1596,8 +1607,8 @@ function admTarget(e){const o=eyeOf(e),f=dirOf(e.yaw,e.pitch),lim=Math.cos((S.ad
  for(const t of ents){if(t.dead||t.air||!enemy(e,t))continue;const tp=V3(t.pos.x,t.pos.y+(S.adm.head?t.h-.2:t.h*.6),t.pos.z),d=tp.clone().sub(o),L=d.length();if(L<.5)continue;d.divideScalar(L);const c=d.dot(f);if(c<lim||c<=bd)continue;if(!los(e,t))continue;bd=c;best=tp;}return best;}
 function animChar(e,dt){const ud=e.mesh.userData,mv=Math.hypot(e.vx,e.vz),sp=Math.min(1,mv/6.5);e.ph=(e.ph||0)+mv*dt*1.7;const sw=Math.sin(e.ph)*sp*.95;
  if(ud.mixer){
-  const clip=e.crouch?(mv>.25?'crouch_walk':'crouch'):(mv>5.2?'sprint':mv>1.25?'jog':'carry');
-  setSoldierAction(ud,clip);ud.mixer.update(dt);
+  const clip=e.crouch?(mv>.35?'crouch_walk':'crouch'):(mv>4.6?'sprint':mv>.35?'jog':'idle');
+  setSoldierAction(ud,clip);ud.mixer.update(Math.min(dt,.033));
   if(ud.gun)ud.gun.rotation.x=(ud.gunRot?.x||0)+clamp(e.pitch,-.8,.8)*.35;
  }else{
   ud.legs[0].rotation.x=sw;ud.legs[1].rotation.x=-sw;
