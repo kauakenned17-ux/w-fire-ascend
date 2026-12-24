@@ -44,8 +44,10 @@ async function handleAuth(request,env,url){
   if(password.length<8||password.length>128)return authJson({error:"A senha precisa ter entre 8 e 128 caracteres."},400);
   const id=crypto.randomUUID(),salt=randomHex(16),recoverySalt=randomHex(16),recoveryCode=randomHex(16),now=Date.now();
   const [passwordHash,recoveryHash]=await Promise.all([derivePassword(password,salt),derivePassword(recoveryCode,recoverySalt)]);
-  const profile={name:username,xp:0,coins:100,kills:0,deaths:0,assists:0,hs:0,matches:0,wins:0,rank:1000,loadout:{pri:"ar",sec:"pulse"},camo:"none",owned:{skin:[0],fx:[0],title:[0],icon:[0]},eq:{skin:0,fx:0,title:0,icon:0},daily:{day:"",k:0,w:0,h:0,done:[]},weekly:{wk:"",k:0,m:0,done:[]},tut:false};
-  try{await db.prepare("INSERT INTO users(id,username,password_salt,password_hash,recovery_salt,recovery_hash,role,profile_json,created_at) VALUES(?,?,?,?,?,?,'player',?,?)").bind(id,username,salt,passwordHash,recoverySalt,recoveryHash,JSON.stringify(profile),now).run();}
+  const defaultProfile={name:username,xp:0,coins:100,kills:0,deaths:0,assists:0,hs:0,matches:0,wins:0,rank:1000,loadout:{pri:"ar",sec:"pulse"},camo:"none",owned:{skin:[0],fx:[0],title:[0],icon:[0]},eq:{skin:0,fx:0,title:0,icon:0},daily:{day:"",k:0,w:0,h:0,done:[]},weekly:{wk:"",k:0,m:0,done:[]},tut:false};
+  const profile=b.profile&&typeof b.profile==="object"&&!Array.isArray(b.profile)?b.profile:defaultProfile;
+  const profileJson=JSON.stringify(profile);if(profileJson.length>45000)return authJson({error:"Perfil excede o limite permitido."},413);
+  try{await db.prepare("INSERT INTO users(id,username,password_salt,password_hash,recovery_salt,recovery_hash,role,profile_json,created_at) VALUES(?,?,?,?,?,?,'player',?,?)").bind(id,username,salt,passwordHash,recoverySalt,recoveryHash,profileJson,now).run();}
   catch(e){return authJson({error:"Esse nome de usuário já está em uso."},409);}
   const session=await issueAuthSession(db,{id,username,role:"player",profile_json:JSON.stringify(profile)});
   return authJson({...session,recoveryCode},201);
