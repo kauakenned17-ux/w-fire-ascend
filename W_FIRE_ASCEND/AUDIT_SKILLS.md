@@ -30,3 +30,13 @@ Estas especialidades devem ser aplicadas em toda alteração do projeto. São ch
 - Validação realizada: sintaxe do script principal conferida; publicação do Worker multiplayer confirmada. Testes visuais, FPS real no PC e partida com dois clientes ainda precisam de validação no navegador.
 
 - Configuração de build watch do Cloudflare Pages ajustada para observar `W_FIRE_ASCEND/*`, incluindo subpastas do jogo.
+
+## Registro de atualização — 2026-12-24 (contas e acesso ADM)
+- Criadas tabelas de usuários, sessões e metadados no D1 gratuito existente `w-fire-accounts`.
+- Worker multiplayer recebeu rotas de cadastro, login, sessão, salvamento de perfil, recuperação por código e reivindicação única do proprietário; senhas e códigos são armazenados como hashes PBKDF2, e tokens de sessão são armazenados como SHA-256.
+- Frontend recebeu fluxo de conta/visitante; visitantes mantêm progresso apenas em memória, enquanto contas sincronizam o perfil com o servidor.
+- Navegação, atalho F2, botão touch e renderização do painel ADM passaram a exigir papel `owner` retornado pelo servidor.
+- Código de recuperação é exibido uma única vez no cadastro; sem ele, não há recuperação automática de senha nesta versão.
+- Verificação estática: scripts JavaScript do Worker e frontend passaram pela análise sintática. A ligação D1 do Worker foi confirmada via configuração Cloudflare.
+- Pendente antes de declarar a etapa concluída: testar cadastro/login/recuperação/salvamento no navegador, ativar a conta proprietária com o código privado e confirmar publicação do Pages.
+- As configurações personalizadas de salas, IA autoritativa de bots e loja de armas por rodada continuam em desenvolvimento e não devem ser consideradas concluídas.
