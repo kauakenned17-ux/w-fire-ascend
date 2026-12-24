@@ -417,6 +417,7 @@ export class GameRoom extends DurableObject {
       });
       s.serializeAttachment(q);
     }
+    await this.saveBots();
     await this.save();
     await this.ctx.storage.setAlarm(this.botPlayers.length?now+250:(rules.rounds?now+BUY_MS+ROUND_MS:now+rules.time*1000));
     this.broadcast({type:"match_started",match:this.match,players:this.publicPlayers()});
@@ -609,7 +610,7 @@ export class GameRoom extends DurableObject {
   }
 
   async endRound(winner){
-    const m=this.match;if(winner===0||winner===1)m.roundWins[winner]++;m.phase="between";
+    const m=this.match;if(winner===0||winner===1)m.roundWins[winner]++;m.phase="between";m.phaseUntil=Date.now()+BETWEEN_MS;
     for(const {ws,p} of this.entries()){const reward=winner===-1?2400:(p.team===winner?3250:1900);p.money=Math.min(16000,(p.money||0)+reward);ws.serializeAttachment(p);}
     await this.save();this.broadcast({type:"round_end",winner,round:m.round,roundWins:m.roundWins,players:this.publicPlayers()});
     if(m.round>=m.roundLimit){const result=m.roundWins[0]===m.roundWins[1]?-1:(m.roundWins[0]>m.roundWins[1]?0:1);return this.finish(result);}
@@ -652,7 +653,17 @@ export class GameRoom extends DurableObject {
   }
 
   async alarm(){
-    const m=this.match;if(!m)return;const rules=MODES[m.mode],list=this.players();
+    const m=this.match;if(!m)return;const rules=MODES[m.mode];
+    if(this.botPlayers.length){
+      await this.tickBots();if(!this.match||this.match.id!==m.id)return;
+      const now=Date.now();
+      if(rules.rounds){
+        if(m.phase==="buy"&&now>=m.phaseUntil)await this.goLive();
+        if(m.phase==="between"&&now<m.phaseUntil){await this.ctx.storage.setAlarm(now+250);return;}
+        if(m.phase!=="between"&&now<m.phaseUntil+ROUND_MS){await this.ctx.storage.setAlarm(now+250);return;}
+      }else if(now<(m.endsAt||m.startedAt+rules.time*1000)){await this.ctx.storage.setAlarm(now+250);return;}
+    }
+    const list=this.players();
     if(!rules.rounds){ // tempo esgotado
       if(rules.t==="team"){const sc=rules.ctf?m.caps:m.scores;return this.finish(sc[0]===sc[1]?-1:sc[0]>sc[1]?0:1);}
       const rank=[...list].sort((a,b)=>(m.kills[b.id]||0)-(m.kills[a.id]||0));
@@ -665,7 +676,7 @@ export class GameRoom extends DurableObject {
     }
     m.round++;m.phase="buy";m.phaseUntil=Date.now()+BUY_MS;const lives={};
     for(const {ws,p:q} of this.entries()){const life=q.life+1;Object.assign(q,freshState(),{life,money:q.money||0,ownedWeapons:q.ownedWeapons||["pulse"],currentWeapon:q.currentWeapon||"pulse",ammo:Object.fromEntries((q.ownedWeapons||["pulse"]).filter(id=>WEAPONS[id]).map(id=>[id,{mag:WEAPONS[id][6],res:WEAPONS[id][7]}]))});lives[q.id]=life;ws.serializeAttachment(q);}
-    await this.save();await this.ctx.storage.setAlarm(m.phaseUntil+ROUND_MS);
+    await this.save();await this.ctx.storage.setAlarm(this.botPlayers.length?Date.now()+250:m.phaseUntil+ROUND_MS);
     this.broadcast({type:"round_start",round:m.round,roundWins:m.roundWins,lives,players:this.publicPlayers()});
   }
 
