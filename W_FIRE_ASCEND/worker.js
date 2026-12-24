@@ -540,14 +540,16 @@ export class GameRoom extends DurableObject {
     p.utils=p.utils&&typeof p.utils==="object"?p.utils:{frag:0,smoke:0,flash:0};
     if((p.utils[d.kind]||0)<=0)return;
     p.utils[d.kind]--;
-    p.thrown++;if(d.kind==="frag")p.nades=[...p.nades,{at:Date.now(),o}].slice(-3);ws.serializeAttachment(p);
+    p.thrown++;if(d.kind==="frag")p.nades=[...p.nades,{at:Date.now(),o,v,kind:d.kind}].slice(-3);ws.serializeAttachment(p);
     this.broadcast({type:"nade",playerId:p.id,team:p.team,kind:d.kind,p:o,v},ws);
   }
 
   async onBoom(ws,p,d){
     const m=this.match,c=cleanPosition(d.p);if(!m||!c||m.phase!=="live")return;
-    const now=Date.now(),i=p.nades.findIndex(n=>now-n.at>1500&&now-n.at<9000&&Math.hypot(c.x-n.o.x,c.z-n.o.z)<45);
-    if(i<0)return;p.nades.splice(i,1);ws.serializeAttachment(p);
+    const now=Date.now(),boxes=MAPS[m.map],i=p.nades.findIndex(n=>n.kind==="frag"&&now-n.at>1800&&now-n.at<3500);
+    if(i<0)return;const nade=p.nades[i],expected=simulateGrenadeEndpoint(nade.o,nade.v,(now-nade.at)/1000,boxes);
+    if(Math.hypot(c.x-expected.x,c.y-expected.y,c.z-expected.z)>4.5)return;
+    p.nades.splice(i,1);ws.serializeAttachment(p);
     const boxes=MAPS[m.map],rules=MODES[m.mode];let kill=false;
     for(const {ws:s,p:t} of this.entries()){
       if(t.dead||!t.position||(t.id!==p.id&&rules.t==="team"&&t.team===p.team))continue;
@@ -759,6 +761,28 @@ export class GameRoom extends DurableObject {
     await this.checkWinner(ws);
   }
   async webSocketError(ws){await this.webSocketClose(ws);}
+}
+
+
+function simulateGrenadeEndpoint(origin,velocity,seconds,boxes){
+ const p={x:origin.x,y:origin.y,z:origin.z},v={x:velocity.x,y:velocity.y,z:velocity.z};
+ let left=Math.max(0,Math.min(4,seconds));
+ while(left>0){
+  const dt=Math.min(.02,left);left-=dt;v.y-=24*dt;
+  const np={x:p.x+v.x*dt,y:p.y+v.y*dt,z:p.z+v.z*dt};
+  for(const b of boxes||[]){
+   const overlap=np.x+.12>b[0]&&np.x-.12<b[3]&&np.z+.12>b[2]&&np.z-.12<b[5]&&np.y+.12>b[1]&&np.y-.12<b[4];
+   if(!overlap)continue;
+   const cx=(b[0]+b[3])/2,cz=(b[2]+b[5])/2,hx=(b[3]-b[0])/2,hz=(b[5]-b[2])/2;
+   const px=Math.abs(p.x-cx)-hx,pz=Math.abs(p.z-cz)-hz,py=p.y-b[4];
+   if(py>=0&&py>px&&py>pz){v.y=Math.abs(v.y)*.4;v.x*=.7;v.z*=.7;np.y=b[4]+.13;}
+   else if(px>pz){v.x*=-.4;np.x=p.x;}
+   else{v.z*=-.4;np.z=p.z;}
+  }
+  if(np.y<.12){np.y=.12;v.y=Math.abs(v.y)*.35;v.x*=.75;v.z*=.75;}
+  p.x=np.x;p.y=np.y;p.z=np.z;
+ }
+ return p;
 }
 
 function makeLootPoints(mapId){
