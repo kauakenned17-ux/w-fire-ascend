@@ -59,3 +59,25 @@ Estas especialidades devem ser aplicadas em toda alteração do projeto. São ch
   9. **UI/UX Inspector:** seletor 15/30 e liberação do cursor na loja foram verificados no código; não houve teste manual de clique em todos os mapas/dispositivos.
   10. **QA Director:** sintaxe verificada, commits e deploys registrados; regressão visual, multiplayer de dois clientes e teste real de compra continuam pendentes.
 - Publicação: Pages `wfire` e Worker `w-fire-multiplayer` atualizados em 2026-12-24. Testes reais de navegador e partida ainda necessários antes de declarar a funcionalidade integralmente aprovada.
+
+
+## Atualização 2026-12-24 — dano, slots, armas no chão e assets 3D
+
+### 10 especialidades — revisão individual desta alteração
+1. **Code Inspector:** JavaScript inline do jogo validado com `new Function` (OK). Não foi executado build de bundler.
+2. **3D Model Inspector:** confirmado no manifesto que existem GLBs para M4A1, SCAR-L, Beretta PMX, AK-47, karambit vermelho, personagem low-poly e Kongou Cyberpunk. Loader GLTF já existe para armas. Os modelos de personagem não foram substituídos: rig, esqueleto, animações, escala e hierarquia ainda precisam ser inspecionados em runtime antes de trocar os personagens.
+3. **Graphics Master:** modelos de armas existentes continuam com fallback procedural; mira holográfica/red-dot já é criada pelo código de arma para perfis compatíveis. Não houve captura visual em navegador.
+4. **Performance Engineer:** remoção de spawns de armas reduz objetos no chão; GLBs existentes incluem arquivos grandes (M4A1 e PMX), portanto não se declara otimização de carregamento ou FPS sem medição.
+5. **Character Specialist:** revisado o código de personagens e manifesto. Personagem low-poly e Kongou estão no repositório, mas não há confirmação de rig/retarget de animações; integração visual não foi ativada para evitar quebrar locomoção.
+6. **Gameplay Tester:** tecla 1 seleciona arma primária, tecla 2 secundária quando disponível, tecla 3 faca/karambit (slot interno 0). Spawns de armas pelo mapa e drop de arma na morte foram desativados. Teste de partida real pendente.
+7. **Network Engineer:** evento de combate remoto agora chama o popup de dano ao acertar jogador remoto. Não foi realizado teste com dois clientes.
+8. **Security Auditor:** nenhuma nova entrada de rede ou autoridade de compra foi adicionada nesta mudança; validação de combate online segue dependente do Worker. Sem teste de abuso.
+9. **UI/UX Inspector:** números de dano usam o HUD existente; slot 3 fica reservado à faca. Sem teste manual em dispositivos/touch.
+10. **QA Director:** sintaxe inline OK e commit registrado. Testes visuais, gameplay, multiplayer com dois clientes e medição de FPS continuam pendentes.
+
+### Resultado funcional desta alteração
+- Dano numérico: HUD local já existente; adicionado também ao acerto em jogador remoto online.
+- Teclas: 1 = arma primária; 2 = arma secundária (quando o loadout tiver); 3 = karambit/faca.
+- Armas no chão: removidos spawns de armas nos mapas e armas largadas na morte; loot de cura continua.
+- Armas 3D: loader e mapeamento GLB já existentes para M4A1 (AR), SCAR-L (DMR), Beretta PMX (ZIP), AK-47 (STORM) e karambit vermelho. Não foi feita substituição desses modelos nesta alteração.
+- Personagens 3D: os arquivos low-poly e Kongou estão presentes, mas integração pendente de validação de rig/animações; não afirmar que os personagens já foram trocados.
