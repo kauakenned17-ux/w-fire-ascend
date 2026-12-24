@@ -1520,7 +1520,7 @@ let inspT=0;
 function updVM(dt){if(!vm||!me)return;const e=me,w=W[e.inv[e.slot].id];vmKick=Math.max(0,vmKick-dt*9);
  let tx=.22,ty=-.2,tz=-.45;const ads=e.ads&&!w.scope&&!w.melee?1:0;if(ads){tx=0;ty=-((vm.userData.gun.userData.sy)||.125)-.005;tz=-.38;}else if(e.ads&&w.scope){tx=0;ty=-.2;tz=-.1;}
  const hs=Math.hypot(e.vx,e.vz),sw=S.sway?Math.sin(now*1.6)*.002:0,bb=S.sway?Math.sin(bobT*2.2)*Math.min(1,hs/8)*.012:0;
- let rx=0,ry=0;if(e.equipT>0){const dur=vm.userData.drawDuration||.35,k=clamp(1-e.equipT/dur,0,1),ease=k*k*(3-2*k);
+ let rx=0,ry=0,rz=0;if(e.equipT>0){const dur=vm.userData.drawDuration||.35,k=clamp(1-e.equipT/dur,0,1),ease=k*k*(3-2*k);
   if(vm.userData.knifeDraw){
    // Saque em quatro batidas suaves: entrada baixa, giro, captura do cabo e pequena estabilização.
    const smooth=(a,b,x)=>{const q=clamp((x-a)/(b-a),0,1);return q*q*(3-2*q);};
@@ -1537,7 +1537,7 @@ function updVM(dt){if(!vm||!me)return;const e=me,w=W[e.inv[e.slot].id];vmKick=Ma
   }else{rx=-e.equipT/.35*1.1;ty-=e.equipT/.35*.15;}}
  if(e.reload>0){const k=1-e.reload/W[e.inv[e.slot].id].rel;const s=Math.sin(k*Math.PI);rx=-s*.7;ry=s*.5;ty-=s*.12;}
  if(slideT>0)ry+=.2;if(!e.onGround)ty+=.01;
- let rz=0;if(inspT>0){if(inp.fire||e.reload>0||e.ads||swapReq||e.equipT>0||slideT>0)inspT=0;else{inspT-=dt;const k=clamp(1-inspT/2.6,0,1),env=Math.sin(Math.min(1,k*1.15)*Math.PI);if(w.melee){const twirl=Math.sin(k*Math.PI*2.15)*env,roll=Math.sin(k*Math.PI*4.3)*env;rx+=-.14*env+twirl*.18;ry+=-1.02*env+twirl*.38;rz=.72*env+twirl*.30+roll*.10;tx-=.065*env;ty+=.05*env;tz+=.105*env;}else{rx+=-.35*env+Math.sin(k*Math.PI*2)*.25;ry+=-.9*env*Math.sin(k*Math.PI*1.5+.4)-.3*env;rz=.6*env*Math.sin(k*Math.PI*2.2);tx-=.06*env;ty+=.04*env;tz+=.1*env;}}}
+ if(inspT>0){if(inp.fire||e.reload>0||e.ads||swapReq||e.equipT>0||slideT>0)inspT=0;else{inspT-=dt;const k=clamp(1-inspT/2.6,0,1),env=Math.sin(Math.min(1,k*1.15)*Math.PI);if(w.melee){const twirl=Math.sin(k*Math.PI*2.15)*env,roll=Math.sin(k*Math.PI*4.3)*env;rx+=-.14*env+twirl*.18;ry+=-1.02*env+twirl*.38;rz=.72*env+twirl*.30+roll*.10;tx-=.065*env;ty+=.05*env;tz+=.105*env;}else{rx+=-.35*env+Math.sin(k*Math.PI*2)*.25;ry+=-.9*env*Math.sin(k*Math.PI*1.5+.4)-.3*env;rz=.6*env*Math.sin(k*Math.PI*2.2);tx-=.06*env;ty+=.04*env;tz+=.1*env;}}}
  if(w.melee){const t=now-e.lastShot;if(t<.36){const k=Math.sin(t/.36*Math.PI);rz+=k*1.2;ry+=k*.8;tx-=k*.24;tz-=k*.14;}}
  const f=1-Math.exp(-14*dt);vm.position.x+=(tx+bb-vm.position.x)*f;vm.position.y+=(ty+sw+Math.abs(bb)-vm.position.y)*f;vm.position.z+=(tz+vmKick*.07-vm.position.z)*f;vm.rotation.x+=(rx+vmKick*.07-vm.rotation.x)*f;vm.rotation.y+=(ry-vm.rotation.y)*f;vm.rotation.z+=(rz-vm.rotation.z)*f;
  const gd=vm.userData.gun.userData,ts=now-e.lastShot;
