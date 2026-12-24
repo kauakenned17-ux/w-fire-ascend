@@ -313,6 +313,7 @@ export class GameRoom extends DurableObject {
       const weapon=WEAPONS[p.w],distance=Math.hypot(horizontal,dy);
       if(weapon&&distance<weapon[3]*.78){
         const ammo=p.ammo?.[p.w];
+        if(ammo&&p.reloadUntil&&p.reloadUntil<=now){const amount=Math.min(weapon[6]-ammo.mag,ammo.res);ammo.mag+=amount;ammo.res-=amount;p.reloadUntil=0;}
         if(!weapon[5]&&ammo&&ammo.mag<=0&&ammo.res>0&&!p.reloadUntil)p.reloadUntil=now+weapon[8]*1000;
         else if(weapon[5]||ammo?.mag>0){
           const dir={x:-Math.sin(p.rotation.y)*Math.cos(p.rotation.p),y:Math.sin(p.rotation.p),z:-Math.cos(p.rotation.y)*Math.cos(p.rotation.p)};
@@ -533,7 +534,7 @@ export class GameRoom extends DurableObject {
       for(const x of m.damageLog[target.id]||[])if(shooter&&x.id!==shooter.id&&x.damage>=25)m.assists[x.id]=(m.assists[x.id]||0)+1;
       delete m.damageLog[target.id];
       this.dropFlag(target);this.kill(target);
-      if(shooter){m.scores[shooter.team]++;m.kills[shooter.id]=(m.kills[shooter.id]||0)+1;}
+      if(shooter){m.scores[shooter.team]++;m.kills[shooter.id]=(m.kills[shooter.id]||0)+1;if(shooter.isBot&&MODES[m.mode].gg){const ladder=["pulse","wasp","zip","bal9","sting","ar","burst","storm","breach","dmr","hawk","bolt"],at=ladder.indexOf(shooter.w),next=ladder[at+1];if(next){shooter.w=next;shooter.currentWeapon=next;shooter.ammo[next]={mag:WEAPONS[next][6],res:WEAPONS[next][7]};}}}
     }
     ws.serializeAttachment(target);
     this.broadcast({type:"combat_event",shooterId:shooter?.id??null,targetId:target.id,amount,head:isHead,killed,targetHp:target.hp,targetLife:target.life,scores:m.scores,shooterKills:shooter?m.kills[shooter.id]||0:0,weapon,at:Date.now()});
