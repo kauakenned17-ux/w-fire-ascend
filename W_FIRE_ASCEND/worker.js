@@ -411,6 +411,7 @@ export class GameRoom extends DurableObject {
         money:4000,
         ownedWeapons:ids,
         currentWeapon:ids[0]||"karambit",
+        w:ids[0]||"karambit",
         position:botPosition,
         utils:rules.rounds?{frag:0,smoke:0,flash:0}:{frag:2,smoke:1,flash:1},
         ammo:Object.fromEntries(ids.filter(id=>WEAPONS[id]).map(id=>[id,{mag:WEAPONS[id][6],res:WEAPONS[id][7]}]))
@@ -675,7 +676,7 @@ export class GameRoom extends DurableObject {
       const a=sum(0),b=sum(1);return this.endRound(a[0]!==b[0]?(a[0]>b[0]?0:1):(a[1]===b[1]?-1:(a[1]>b[1]?0:1)));
     }
     m.round++;m.phase="buy";m.phaseUntil=Date.now()+BUY_MS;const lives={};
-    for(const {ws,p:q} of this.entries()){const life=q.life+1;Object.assign(q,freshState(),{life,money:q.money||0,ownedWeapons:q.ownedWeapons||["pulse"],currentWeapon:q.currentWeapon||"pulse",ammo:Object.fromEntries((q.ownedWeapons||["pulse"]).filter(id=>WEAPONS[id]).map(id=>[id,{mag:WEAPONS[id][6],res:WEAPONS[id][7]}]))});lives[q.id]=life;ws.serializeAttachment(q);}
+    for(const {ws,p:q} of this.entries()){const life=q.life+1;Object.assign(q,freshState(),{life,money:q.money||0,ownedWeapons:q.ownedWeapons||["pulse"],currentWeapon:q.currentWeapon||"pulse",w:q.currentWeapon||"pulse",ammo:Object.fromEntries((q.ownedWeapons||["pulse"]).filter(id=>WEAPONS[id]).map(id=>[id,{mag:WEAPONS[id][6],res:WEAPONS[id][7]}]))});lives[q.id]=life;ws.serializeAttachment(q);}
     await this.save();await this.ctx.storage.setAlarm(this.botPlayers.length?Date.now()+250:m.phaseUntil+ROUND_MS);
     this.broadcast({type:"round_start",round:m.round,roundWins:m.roundWins,lives,players:this.publicPlayers()});
   }
