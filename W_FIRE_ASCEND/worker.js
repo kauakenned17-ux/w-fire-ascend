@@ -375,8 +375,8 @@ export class GameRoom extends DurableObject {
       const weapon=WEAPONS[p.w],distance=Math.hypot(horizontal,dy);
       if(weapon&&distance<weapon[3]*.78){
         const ammo=p.ammo?.[p.w];
-        if(ammo&&p.reloadUntil&&p.reloadUntil<=now){const amount=Math.min(weapon[6]-ammo.mag,ammo.res);ammo.mag+=amount;ammo.res-=amount;p.reloadUntil=0;}
-        if(!weapon[5]&&ammo&&ammo.mag<=0&&ammo.res>0&&!p.reloadUntil)p.reloadUntil=now+weapon[8]*1000;
+        if(ammo)finishReload(p,p.w,weapon,ammo,now);
+        if(!weapon[5]&&ammo&&ammo.mag<=0&&ammo.res>0&&!isReloading(p,p.w,now))reloadMap(p)[p.w]=now+weapon[8]*1000;
         else if(weapon[5]||ammo?.mag>0){
           const dir={x:-Math.sin(p.rotation.y)*Math.cos(p.rotation.p),y:Math.sin(p.rotation.p),z:-Math.cos(p.rotation.y)*Math.cos(p.rotation.p)};
           await this.resolveFire(entry.ws,p,{weapon:p.w,directions:Array.from({length:weapon[1]},()=>dir)});
@@ -404,8 +404,8 @@ export class GameRoom extends DurableObject {
     if(d.type==="fire")return this.resolveFire(ws,p,d);
     if(d.type==="reload"){
       const id=String(d.weapon||""),weapon=WEAPONS[id],ammo=p.ammo?.[id],now=Date.now();
-      if(!this.match||p.dead||!weapon||p.w!==id||!ammo||p.reloadUntil>now||weapon[5]||ammo.mag>=weapon[6]||ammo.res<=0)return;
-      p.reloadUntil=now+weapon[8]*1000;ws.serializeAttachment(p);
+      if(!this.match||p.dead||!weapon||p.w!==id||!ammo||isReloading(p,id,now)||weapon[5]||ammo.mag>=weapon[6]||ammo.res<=0)return;
+      reloadMap(p)[id]=now+weapon[8]*1000;ws.serializeAttachment(p);
       return;
     }
     if(d.type==="died"){ if(this.match&&!p.dead&&d.life===p.life){this.match.deaths=this.match.deaths||{};this.match.deaths[p.id]=(this.match.deaths[p.id]||0)+1;this.kill(p);ws.serializeAttachment(p);
@@ -434,7 +434,7 @@ export class GameRoom extends DurableObject {
     if(kind==="weapon"&&!WEAPONS[item])return this.send(ws,{type:"buy_result",ok:false,message:"Arma indisponível."});
     if((p.money||0)<cost)return this.send(ws,{type:"buy_result",ok:false,message:"Créditos insuficientes."});
     p.money=(p.money||0)-cost;
-    if(kind==="weapon"){p.ownedWeapons=Array.isArray(p.ownedWeapons)?p.ownedWeapons:["pulse"];p.ownedWeapons=[...p.ownedWeapons.filter(id=>id!==item),item].slice(-2);p.currentWeapon=item;p.w=item;p.ammo=p.ammo&&typeof p.ammo==="object"?p.ammo:{};p.ammo[item]={mag:WEAPONS[item][6],res:WEAPONS[item][7]};p.reloadUntil=0;}
+    if(kind==="weapon"){p.ownedWeapons=Array.isArray(p.ownedWeapons)?p.ownedWeapons:["pulse"];p.ownedWeapons=[...p.ownedWeapons.filter(id=>id!==item),item].slice(-2);p.currentWeapon=item;p.w=item;p.ammo=p.ammo&&typeof p.ammo==="object"?p.ammo:{};p.ammo[item]={mag:WEAPONS[item][6],res:WEAPONS[item][7]};delete reloadMap(p)[item];}
     if(kind==="gear"){if(item==="vest")p.armor=100;else p.helmet=true;}
     if(kind==="utility"){p.nades=Array.isArray(p.nades)?p.nades:[];p.nades.push(item);p.utils=p.utils&&typeof p.utils==="object"?p.utils:{frag:0,smoke:0,flash:0};p.utils[item]=(p.utils[item]||0)+1;}
     ws.serializeAttachment(p);this.send(ws,{type:"buy_result",ok:true,money:p.money,weapon:kind==="weapon"?item:null,kind,item,armor:p.armor,helmet:p.helmet,nades:p.nades,message:"Compra confirmada."});
@@ -506,7 +506,7 @@ export class GameRoom extends DurableObject {
     const mapSize=MAP_INFO[this.match.map]?.size||100,positionLimit=MODES[this.match.mode].drop?180:mapSize*.9,height=Number(d.h)<1.4?1.05:1.7;
     if(Math.abs(pos.x)>positionLimit||Math.abs(pos.z)>mapSize*.9||pos.y< -3||pos.y>160)return;
     if((MAPS[this.match.map]||[]).some(b=>pos.x+.35>b[0]&&pos.x-.35<b[3]&&pos.z+.35>b[2]&&pos.z-.35<b[5]&&pos.y+height>b[1]&&pos.y<b[4]))return;
-    if(p.position){const elapsed=Math.max(.035,Math.min(2,(now-p.lastStateAt)/1000)),maxSpeed=MODES[this.match.mode].drop?32:MODES[this.match.mode].br?22:16;if(Math.hypot(pos.x-p.position.x,pos.y-p.position.y,pos.z-p.position.z)>maxSpeed*elapsed+.9)return;}
+    if(p.position){const elapsed=Math.max(.035,Math.min(2,(now-p.lastStateAt)/1000)),rules=MODES[this.match.mode],maxHorizontal=rules.drop?32:rules.br?22:16,dx=pos.x-p.position.x,dz=pos.z-p.position.z,dy=pos.y-p.position.y;if(Math.hypot(dx,dz)>maxHorizontal*elapsed+.9)return;const maxVertical=rules.drop?90:rules.br?55:24;if(Math.abs(dy)>maxVertical*elapsed+1.1)return;}
     p.lastStateAt=now;p.position=pos;p.h=height;p.w=Object.hasOwn(WEAPONS,d.w)?d.w:"karambit";
     p.rotation={y:finite(d.rotation?.y,0,-Math.PI*4,Math.PI*4),p:finite(d.rotation?.p,0,-1.6,1.6)};ws.serializeAttachment(p);
     this.broadcast({type:"state",playerId:p.id,team:p.team,position:pos,rotation:p.rotation,h:p.h,w:p.w,moving:!!d.moving},ws);
@@ -625,11 +625,11 @@ export class GameRoom extends DurableObject {
     await this.goLive();
     if(this.match.phase!=="live")return;
     const weapon=WEAPONS[d.weapon];if(!weapon||d.weapon!==p.w||(d.weapon!=="karambit"&&!(p.ownedWeapons||[]).includes(d.weapon)))return;const [dmg,pellets,hs,rng,rpm,melee]=weapon;
-    const now=Date.now();if(now-p.lastFireAt<Math.max(55,60000/rpm*.72)||p.reloadUntil>now)return;
+    const now=Date.now();if(now-p.lastFireAt<Math.max(55,60000/rpm*.72)||isReloading(p,d.weapon,now))return;
     let ammo=p.ammo?.[d.weapon];
     if(!melee){
       if(!ammo)return;
-      if(p.reloadUntil&&p.reloadUntil<=now){const amount=Math.min(weapon[6]-ammo.mag,ammo.res);ammo.mag+=amount;ammo.res-=amount;p.reloadUntil=0;}
+      finishReload(p,d.weapon,weapon,ammo,now);
       if(ammo.mag<=0)return;
     }
     const dirs=Array.isArray(d.directions)?d.directions.slice(0,pellets):[];
@@ -831,7 +831,10 @@ function makeLootPoints(mapId){
 function newZone(size,drop,now){return{start:now+500,wait:drop?25:55,r0:size*.75,c:{x:Math.random()*40-20,z:Math.random()*40-20},off:Array.from({length:12},()=>[Math.random()*2-1,Math.random()*2-1])}}
 function zoneAt(z,t){let cx=z.c.x,cz=z.c.z,r=z.r0,phase=0,left=t-z.wait;while(left>0&&phase<z.off.length){const to=Math.max(8,r*.58),nx=cx+z.off[phase][0]*to*.3,nz=cz+z.off[phase][1]*to*.3;if(left<20){const k=left/20;return{x:cx+(nx-cx)*k,z:cz+(nz-cz)*k,r:r+(to-r)*k,phase}}left-=20;cx=nx;cz=nz;r=to;phase++;left-=Math.max(12,24-phase*3);}return{x:cx,z:cz,r,phase}}
 function freshState(){return{lastStateAt:0,lastFireAt:0,reloadUntil:0,ammo:{},zoneAt:0,armor:0,helmet:false,nades:[],utils:{frag:0,smoke:0,flash:0},thrown:0,w:'karambit',position:null,rotation:{y:0,p:0},h:1.7,hp:MAX_HP,dead:false,life:0,heals:0,respawnAt:0}}
-function resetPlayerAmmo(p){p.ammo=Object.fromEntries((p.ownedWeapons||[]).filter(id=>WEAPONS[id]).map(id=>[id,{mag:WEAPONS[id][6],res:WEAPONS[id][7]}]));p.reloadUntil=0;}
+function reloadMap(p){if(!p.reloads||typeof p.reloads!=="object")p.reloads={};if(p.reloadUntil){const legacy=p.w;if(legacy&&!p.reloads[legacy])p.reloads[legacy]=p.reloadUntil;p.reloadUntil=0;}return p.reloads;}
+function isReloading(p,id,now=Date.now()){const map=reloadMap(p);return Number(map[id])>now;}
+function finishReload(p,id,weapon,ammo,now=Date.now()){const map=reloadMap(p),until=Number(map[id])||0;if(!until||until>now)return false;const amount=Math.min(weapon[6]-ammo.mag,ammo.res);ammo.mag+=amount;ammo.res-=amount;delete map[id];return true;}
+function resetPlayerAmmo(p){p.ammo=Object.fromEntries((p.ownedWeapons||[]).filter(id=>WEAPONS[id]).map(id=>[id,{mag:WEAPONS[id][6],res:WEAPONS[id][7]}]));p.reloads={};p.reloadUntil=0;}
 function rayBox(o,d,b){let t0=0,t1=Infinity;const O=[o.x,o.y,o.z],D=[d.x,d.y,d.z];for(let i=0;i<3;i++){if(Math.abs(D[i])<1e-9){if(O[i]<b[i]||O[i]>b[i+3])return -1;continue;}let a=(b[i]-O[i])/D[i],c=(b[i+3]-O[i])/D[i];if(a>c){const s=a;a=c;c=s;}if(a>t0)t0=a;if(c<t1)t1=c;if(t0>t1)return -1;}return t0}
 function finite(v,f,min,max){const n=Number(v);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):f}
 function cleanPosition(v){if(!v||typeof v!=="object")return null;const x=Number(v.x),y=Number(v.y),z=Number(v.z);if(![x,y,z].every(Number.isFinite))return null;return{x:Math.max(-1000,Math.min(1000,x)),y:Math.max(-100,Math.min(300,y)),z:Math.max(-1000,Math.min(1000,z))}}
