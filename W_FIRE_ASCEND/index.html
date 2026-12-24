@@ -1459,8 +1459,13 @@ let jbuf=0,sprintNow=false,slideCd=0,slideReq=0,sprintPrev=false,crouchTog=false
 
 /* ================= VIEWMODEL ================= */
 function buildVM(){if(vm)camera.remove(vm);if(!me)return;const it=me.inv[me.slot];vm=new THREE.Group();const hd=true;const g=buildGun(it.id,CAT.skin[P.eq.skin].c,hd);g.traverse(o=>{if(o.isMesh)o.castShadow=false;});vm.add(g);vm.userData.gun=g;vm.userData.knifeDraw=!!W[it.id].melee;vm.userData.drawDuration=vm.userData.knifeDraw?1.28:.35;if(vm.userData.knifeDraw)me.equipT=Math.max(me.equipT||0,1.28);
- if(g.userData.rh)g.add(buildArms(g.userData,0x30343d));else{if(W[it.id].melee){g.scale.setScalar(1.5);g.position.set(-.05,.05,0);g.rotation.set(.1,.45,-.15);vm.add(buildKarambitHand());}else{const hc=0xf1c9a5;mk(.07,.07,.16,hc,.0,-.07,.05,vm,false);mk(.07,.07,.14,hc,-.04,-.12,-W[it.id].len*.4,vm,false);}}
- vm.traverse(o=>{if(o.isMesh)o.renderOrder=999;});camera.add(vm);vm.position.set(.22,-.2,-.45);}
+ if(g.userData.rh)g.add(buildArms(g.userData,0x30343d));else{if(W[it.id].melee){
+  // Pegada dedicada da Karambit: a mão acompanha a transformação da faca, em vez de ficar solta no espaço da câmera.
+  g.scale.setScalar(1.5);g.position.set(-.045,.045,-.012);g.rotation.set(.08,.52,-.34);
+  const handMount=new THREE.Group();handMount.name='karambit-hand-mount';handMount.position.copy(g.position);handMount.rotation.copy(g.rotation);handMount.scale.setScalar(1.08);
+  const hand=buildKarambitHand();hand.name='karambit-gloved-grip';handMount.add(hand);vm.add(handMount);vm.userData.knifeHand=handMount;
+ }else{const hc=0xf1c9a5;mk(.07,.07,.16,hc,.0,-.07,.05,vm,false);mk(.07,.07,.14,hc,-.04,-.12,-W[it.id].len*.4,vm,false);}}
+ vm.traverse(o=>{if(o.isMesh)o.renderOrder=999;});camera.add(vm);vm.position.set(vm.userData.knifeDraw?.25:.22,vm.userData.knifeDraw?-.23:-.2,vm.userData.knifeDraw?-.46:-.45);}
 let inspT=0;
 function updVM(dt){if(!vm||!me)return;const e=me,w=W[e.inv[e.slot].id];vmKick=Math.max(0,vmKick-dt*9);
  let tx=.22,ty=-.2,tz=-.45;const ads=e.ads&&!w.scope&&!w.melee?1:0;if(ads){tx=0;ty=-((vm.userData.gun.userData.sy)||.125)-.005;tz=-.38;}else if(e.ads&&w.scope){tx=0;ty=-.2;tz=-.1;}
