@@ -81,3 +81,19 @@ Estas especialidades devem ser aplicadas em toda alteração do projeto. São ch
 - Armas no chão: removidos spawns de armas nos mapas e armas largadas na morte; loot de cura continua.
 - Armas 3D: loader e mapeamento GLB já existentes para M4A1 (AR), SCAR-L (DMR), Beretta PMX (ZIP), AK-47 (STORM) e karambit vermelho. Não foi feita substituição desses modelos nesta alteração.
 - Personagens 3D: os arquivos low-poly e Kongou estão presentes, mas integração pendente de validação de rig/animações; não afirmar que os personagens já foram trocados.
+
+
+## Atualização 2026-12-24 — melhoria visual dos personagens 3D
+- O modelo procedural de personagens recebeu detalhes táticos de baixo custo: placas de ombro, bolsas, mochila, tiras do colete, joelheiras, botas e visor/headset, mantendo os grupos de braços/pernas e a arma anexada para preservar a lógica de animação existente.
+- Inspeção do arquivo `low_poly_human_template.glb`: GLB válido, mas contém apenas uma malha e um material, sem `skins` e sem `animations`. Portanto, não é um personagem rigado e não foi usado como substituto integral para não congelar membros nem quebrar as poses.
+- O arquivo Kongou permanece sem integração; precisa de inspeção de conteúdo, escala, licença e adequação antes de ser usado como personagem jogável.
+- **Code Inspector:** script JavaScript inline validado com `new Function` após a alteração (OK).
+- **3D Model Inspector:** conferido o GLB humano; sem esqueleto/animações. Geometria adicional procedural usa a função de malha já existente. Inspeção visual em runtime pendente.
+- **Graphics Master:** detalhes adicionados com materiais e geometria já usados pelo jogo; sem shader ou pós-processamento novo. Captura visual pendente.
+- **Performance Engineer:** foram adicionadas peças simples de baixa complexidade; não há medição real de FPS/memória, especialmente em partidas com muitos bots.
+- **Character Specialist:** mantidos os grupos animáveis `legs`, `armL`, `armR`, cabeça e arma; adicionados detalhes de equipamento. Retarget do GLB não foi feito porque o arquivo não tem rig.
+- **Gameplay Tester:** fluxo de movimentação/tiro não foi alterado intencionalmente; teste jogável em navegador pendente.
+- **Network Engineer:** protocolo e mensagens multiplayer não foram alterados; teste com dois clientes pendente.
+- **Security Auditor:** nenhuma nova entrada de rede, persistência ou permissão foi criada; teste de abuso não executado.
+- **UI/UX Inspector:** HUD e controles não foram alterados; leitura visual do personagem em diferentes resoluções ainda precisa de conferência manual.
+- **QA Director:** sintaxe aprovada; validação visual, gameplay, multiplayer e FPS seguem como critérios pendentes.
