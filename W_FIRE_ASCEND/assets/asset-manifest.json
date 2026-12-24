@@ -8,6 +8,47 @@
     "environment": "assets/models/environment/",
     "textures": "assets/textures/"
   },
-  "asset_status": "ready_for_free_assets",
-  "models": []
+  "asset_status": "uploaded_pending_license_review_and_in_game_validation",
+  "models": [
+    {
+      "file": "assets/models/m4a1.glb",
+      "type": "weapon",
+      "mapped_to": "ar",
+      "status": "loader_integrated_pending_validation"
+    },
+    {
+      "file": "assets/models/scar-l_assault_rifle_lowpoly_game_ready_3d_model.glb",
+      "type": "weapon",
+      "mapped_to": "dmr",
+      "status": "loader_integrated_pending_validation"
+    },
+    {
+      "file": "assets/models/beretta_pmx_pmxs_comune.glb",
+      "type": "weapon",
+      "mapped_to": "zip",
+      "status": "loader_integrated_pending_validation"
+    },
+    {
+      "file": "assets/models/low_poly_ak47.glb",
+      "type": "weapon",
+      "mapped_to": "storm",
+      "status": "loader_integrated_pending_validation"
+    },
+    {
+      "file": "assets/models/red_ps1_karambit.glb",
+      "type": "melee",
+      "mapped_to": "karambit",
+      "status": "loader_integrated_pending_validation"
+    },
+    {
+      "file": "assets/models/low_poly_human_template.glb",
+      "type": "character",
+      "status": "not_integrated_rigging_review_needed"
+    },
+    {
+      "file": "assets/models/kongou_cyberpunk2077_4k_pbr_model.glb",
+      "type": "character_or_prop",
+      "status": "not_integrated_asset_review_needed"
+    }
+  ]
 }
