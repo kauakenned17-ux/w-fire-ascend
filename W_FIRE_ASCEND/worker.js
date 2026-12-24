@@ -349,7 +349,7 @@ export class GameRoom extends DurableObject {
         p.dead=false;p.hp=MAX_HP;p.heals=0;p.armor=0;p.helmet=false;p.nades=[];p.thrown=0;p.utils={frag:1,smoke:0,flash:0};p.position=this.botSpawn(m.map,p.team);p.reloadUntil=0;
       }
       if(!p.position)p.position=this.botSpawn(m.map,p.team);
-      const targets=this.entries(entry.ws).filter(e=>!e.p.dead&&e.p.position&&(rules.t==="ffa"||e.p.team!==p.team));
+      const targets=this.entries(entry.ws).filter(e=>!e.p.dead&&e.p.position&&(e.p.isBot||e.p.lastStateAt>0)&&(rules.t==="ffa"||e.p.team!==p.team));
       if(!targets.length)continue;
       targets.sort((a,b)=>Math.hypot(a.p.position.x-p.position.x,a.p.position.z-p.position.z)-Math.hypot(b.p.position.x-p.position.x,b.p.position.z-p.position.z));
       const target=targets[0].p,dx=target.position.x-p.position.x,dz=target.position.z-p.position.z;
