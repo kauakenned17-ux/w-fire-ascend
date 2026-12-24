@@ -1158,7 +1158,7 @@ function updPlayer(dt){const e=me;
 let jbuf=0,sprintNow=false,slideCd=0,slideReq=0,sprintPrev=false,crouchTog=false,swapReq=0,healReq=0,nadeReq=0,pausedInput=false;
 
 /* ================= VIEWMODEL ================= */
-function buildVM(){if(vm)camera.remove(vm);if(!me)return;const it=me.inv[me.slot];vm=new THREE.Group();const hd=true;const g=buildGun(it.id,CAT.skin[P.eq.skin].c,hd);g.traverse(o=>{if(o.isMesh)o.castShadow=false;});vm.add(g);vm.userData.gun=g;vm.userData.knifeDraw=!!W[it.id].melee;vm.userData.drawDuration=vm.userData.knifeDraw?1.02:.35;if(vm.userData.knifeDraw)me.equipT=Math.max(me.equipT||0,1.02);
+function buildVM(){if(vm)camera.remove(vm);if(!me)return;const it=me.inv[me.slot];vm=new THREE.Group();const hd=true;const g=buildGun(it.id,CAT.skin[P.eq.skin].c,hd);g.traverse(o=>{if(o.isMesh)o.castShadow=false;});vm.add(g);vm.userData.gun=g;vm.userData.knifeDraw=!!W[it.id].melee;vm.userData.drawDuration=vm.userData.knifeDraw?1.28:.35;if(vm.userData.knifeDraw)me.equipT=Math.max(me.equipT||0,1.28);
  if(g.userData.rh)g.add(buildArms(g.userData,0x30343d));else{const hc=0xf1c9a5;if(W[it.id].melee){g.scale.setScalar(1.5);g.position.set(-.05,.05,0);g.rotation.set(.1,.45,-.15);mk(.075,.08,.085,0xc9976f,-.015,-.005,.035,vm,false);mk(.08,.08,.22,0x30343d,.02,-.055,.17,vm,false);}else{mk(.07,.07,.16,hc,.0,-.07,.05,vm,false);mk(.07,.07,.14,hc,-.04,-.12,-W[it.id].len*.4,vm,false);}}
  vm.traverse(o=>{if(o.isMesh)o.renderOrder=999;});camera.add(vm);vm.position.set(.22,-.2,-.45);}
 let inspT=0;
@@ -1167,17 +1167,22 @@ function updVM(dt){if(!vm||!me)return;const e=me,w=W[e.inv[e.slot].id];vmKick=Ma
  const hs=Math.hypot(e.vx,e.vz),sw=S.sway?Math.sin(now*1.6)*.002:0,bb=S.sway?Math.sin(bobT*2.2)*Math.min(1,hs/8)*.012:0;
  let rx=0,ry=0;if(e.equipT>0){const dur=vm.userData.drawDuration||.35,k=clamp(1-e.equipT/dur,0,1),ease=k*k*(3-2*k);
   if(vm.userData.knifeDraw){
-   // Saque em três tempos: a karambit entra de baixo, gira na mão e estabiliza em posição de combate.
-   const hide=1-clamp(k/.24,0,1),spin=Math.sin(Math.PI*clamp((k-.18)/.55,0,1));
-   const settle=clamp((k-.72)/.28,0,1);
-   rx=-1.18*hide+.22*spin;
-   ry=-1.32*hide+1.38*spin*(1-settle);
-   rz=.96*hide-.92*spin*(1-settle);
-   tx+=.17*hide-.055*spin;ty-=.27*hide+.025*spin;tz+=.23*hide-.105*spin;
+   // Saque em quatro batidas suaves: entrada baixa, giro, captura do cabo e pequena estabilização.
+   const smooth=(a,b,x)=>{const q=clamp((x-a)/(b-a),0,1);return q*q*(3-2*q);};
+   const hide=1-smooth(0,.22,k);
+   const flip=Math.sin(Math.PI*smooth(.14,.78,k));
+   const settle=smooth(.62,.94,k);
+   const rebound=Math.sin(Math.PI*smooth(.82,1,k))*.075;
+   rx=-.92*hide+.16*flip+rebound;
+   ry=-1.02*hide+1.18*flip*(1-settle)+rebound*.7;
+   rz=.78*hide-1.02*flip*(1-settle)-rebound*.45;
+   tx+=.15*hide-.045*flip;
+   ty-=.24*hide+.018*flip;
+   tz+=.20*hide-.085*flip;
   }else{rx=-e.equipT/.35*1.1;ty-=e.equipT/.35*.15;}}
  if(e.reload>0){const k=1-e.reload/W[e.inv[e.slot].id].rel;const s=Math.sin(k*Math.PI);rx=-s*.7;ry=s*.5;ty-=s*.12;}
  if(slideT>0)ry+=.2;if(!e.onGround)ty+=.01;
- let rz=0;if(inspT>0){if(inp.fire||e.reload>0||e.ads||swapReq||e.equipT>0||slideT>0)inspT=0;else{inspT-=dt;const k=clamp(1-inspT/2.6,0,1),env=Math.sin(Math.min(1,k*1.15)*Math.PI);if(w.melee){const twirl=Math.sin(k*Math.PI*2.4)*env;rx+=-.18*env+twirl*.22;ry+=-1.15*env+twirl*.48;rz=.82*env+twirl*.38;tx-=.075*env;ty+=.055*env;tz+=.12*env;}else{rx+=-.35*env+Math.sin(k*Math.PI*2)*.25;ry+=-.9*env*Math.sin(k*Math.PI*1.5+.4)-.3*env;rz=.6*env*Math.sin(k*Math.PI*2.2);tx-=.06*env;ty+=.04*env;tz+=.1*env;}}}
+ let rz=0;if(inspT>0){if(inp.fire||e.reload>0||e.ads||swapReq||e.equipT>0||slideT>0)inspT=0;else{inspT-=dt;const k=clamp(1-inspT/2.6,0,1),env=Math.sin(Math.min(1,k*1.15)*Math.PI);if(w.melee){const twirl=Math.sin(k*Math.PI*2.15)*env,roll=Math.sin(k*Math.PI*4.3)*env;rx+=-.14*env+twirl*.18;ry+=-1.02*env+twirl*.38;rz=.72*env+twirl*.30+roll*.10;tx-=.065*env;ty+=.05*env;tz+=.105*env;}else{rx+=-.35*env+Math.sin(k*Math.PI*2)*.25;ry+=-.9*env*Math.sin(k*Math.PI*1.5+.4)-.3*env;rz=.6*env*Math.sin(k*Math.PI*2.2);tx-=.06*env;ty+=.04*env;tz+=.1*env;}}}
  if(w.melee){const t=now-e.lastShot;if(t<.36){const k=Math.sin(t/.36*Math.PI);rz+=k*1.2;ry+=k*.8;tx-=k*.24;tz-=k*.14;}}
  const f=1-Math.exp(-14*dt);vm.position.x+=(tx+bb-vm.position.x)*f;vm.position.y+=(ty+sw+Math.abs(bb)-vm.position.y)*f;vm.position.z+=(tz+vmKick*.07-vm.position.z)*f;vm.rotation.x+=(rx+vmKick*.07-vm.rotation.x)*f;vm.rotation.y+=(ry-vm.rotation.y)*f;vm.rotation.z+=(rz-vm.rotation.z)*f;
  const gd=vm.userData.gun.userData,ts=now-e.lastShot;
