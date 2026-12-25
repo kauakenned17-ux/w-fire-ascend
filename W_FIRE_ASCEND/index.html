@@ -1726,7 +1726,7 @@ function animChar(e,dt){const ud=e.mesh.userData,mv=Math.hypot(e.vx,e.vz),sp=Mat
 }
 
 /* ================= MAIN LOOP ================= */
-let lastT=0,accFps=0,cntFps=0,menuA=0;
+let lastT=0,accFps=0,cntFps=0,menuA=0,fpsV=0;
 function frame(ts){requestAnimationFrame(frame);if(!renderer)return;const t=ts/1000;if(S.fps>0&&t-lastT<1/S.fps-.004)return;let dt=Math.min(.05,t-lastT);lastT=t;now=t;
  accFps+=dt;cntFps++;if(accFps>.5){fpsV=cntFps/accFps;accFps=0;cntFps=0;}
  if(state==='play'&&M&&me){if(!paused){pollPad(dt);update(dt);}updCam(dt);updVM(dt);updHUD(dt);
