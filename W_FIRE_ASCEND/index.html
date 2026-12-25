@@ -20,6 +20,8 @@
 <title>W Fire FPS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com/">
 <link href="./W Fire FPS_files/fonts.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+
 <style>
 :root{--bg:#0a0f1f;--p1:#111a33;--p2:#18244a;--line:#27386b;--fg:#eef3ff;--mut:#93a3cf;--acc:#ffb41f;--acc2:#35e0ff;--bad:#ff4d5e;--good:#37e08a;--hs:1;color-scheme:dark;--fd:Fredoka,'Trebuchet MS',system-ui,sans-serif;--fb:Inter,system-ui,sans-serif}
 *{box-sizing:border-box}
@@ -226,6 +228,144 @@ select,input[type=text],input[type=color]{border-radius:8px;background:var(--p2)
 .xc i{transition:top .12s,left .12s}
 .xp-grid{background:linear-gradient(var(--bg) 70%,transparent)}
 .xp{border-radius:14px;background:radial-gradient(ellipse at 50% 55%,#2d4468 0,#111a2b 55%,#080d18 100%)}
+/* W FIRE ASCEND — interface tática unificada */
+:root{--bg:#080d18;--p1:#111a2b;--p2:#19263b;--line:#293c55;--fg:#edf5ff;--mut:#91a4ba;--acc:#ff334f;--acc2:#26d9f2;--good:#37e08a;--gold:#ffb41f;--fd:'Barlow Condensed','Arial Narrow',sans-serif;--fb:'Barlow',Arial,sans-serif;--r:0px;color-scheme:dark}
+html,body{background:var(--bg);color:var(--fg);font-family:var(--fb)}
+button,input,select{font-family:var(--fd)}
+button{border-radius:0}
+#menu{background:linear-gradient(115deg,#0c1422f7 0%,#080d18f7 68%),radial-gradient(ellipse at 70% 10%,#19263b 0,transparent 60%)}
+#nav{width:244px;margin:0;padding:24px 16px 18px;background:#0a111e;border-right:1px solid var(--line);gap:3px}
+#logo{font-family:var(--fd);font-size:34px;font-weight:900;letter-spacing:.04em;color:var(--fg)}
+#logo span{color:var(--bad,var(--acc))}
+#logo small{font-family:var(--fd);font-size:11px;letter-spacing:.24em;color:var(--acc2)}
+.ng{font:700 10px var(--fd);letter-spacing:.2em;color:#60758e;padding:16px 10px 5px}
+#nav button{border:1px solid transparent;border-left:3px solid transparent;border-radius:0;padding:11px 12px;color:var(--mut);font:700 15px var(--fd);letter-spacing:.08em;transition:background .15s,border-color .15s,color .15s}
+#nav button:hover{background:#19263b;color:var(--fg);border-color:#293c55}
+#nav button.on{background:#19263b;color:#fff;border-color:#293c55;border-left:3px solid var(--acc);box-shadow:none}
+#nav button[data-p="play"]{background:var(--acc);color:#fff;border-color:var(--acc);font-size:18px;letter-spacing:.14em;margin:3px 0 8px;padding:14px}
+#nav button[data-p="play"].on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#prof{border:1px solid var(--line);border-radius:0;background:var(--p1);padding:12px}
+#page{padding:clamp(20px,3vw,36px) clamp(16px,3vw,42px) 48px;scrollbar-color:var(--line) transparent}
+#page>*{max-width:1240px}
+h2{font:800 clamp(30px,4vw,42px)/.98 var(--fd);letter-spacing:.06em;color:var(--fg);margin-bottom:8px}
+h3{font:700 14px var(--fd);letter-spacing:.18em;color:var(--acc2);text-transform:uppercase;margin:24px 0 12px}
+h3:before{content:'';width:18px;height:2px;background:var(--acc);border-radius:0}
+.sub{font:400 14px/1.5 var(--fb);color:var(--mut);margin-bottom:22px}
+.btn{border:1px solid var(--acc);border-radius:0;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));background:var(--acc);color:#fff;font:800 17px var(--fd);letter-spacing:.12em;padding:13px 24px;box-shadow:none;text-transform:uppercase}
+.btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.btn:active{transform:translateY(0);box-shadow:none}
+.btn.sec{background:#19263b;color:var(--fg);border-color:var(--line);box-shadow:none}
+.btn.bad{background:#7d2031;border-color:#a72a40;box-shadow:none}
+.btn.sm{font-size:13px;padding:8px 14px}
+.card{border:1px solid var(--line);border-radius:0;background:#111a2b;box-shadow:none;padding:14px 16px}
+.card b{font:700 18px var(--fd);letter-spacing:.02em}
+.card small{font:400 13px/1.45 var(--fb);color:var(--mut)}
+button.card:hover{border-color:var(--acc2);background:#152238;transform:translateY(-1px)}
+.card.on{border-color:var(--acc);background:linear-gradient(100deg,#281722,#111a2b 72%);box-shadow:inset 3px 0 var(--acc)}
+.pill,.tab,.kb{border-radius:0;font-family:var(--fd);font-weight:700;letter-spacing:.04em}
+.pill{border:1px solid var(--line);background:#111a2b;color:var(--mut);padding:7px 12px}
+.pill.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tab{border:1px solid var(--line);background:#111a2b;color:var(--mut);padding:10px 15px}
+.tab.on{background:var(--acc);border-color:var(--acc);color:#fff}
+select,input[type=text],input[type=color],.kb{border-radius:0;background:var(--p2);color:var(--fg);border:1px solid var(--line);padding:8px 10px}
+input[type=range]{accent-color:var(--acc)}
+input[type=checkbox]{accent-color:var(--acc)}
+.set{grid-template-columns:minmax(150px,260px) minmax(80px,1fr) auto;gap:14px;padding:10px 0;border-bottom:1px solid #293c5577}
+.set label{font:500 14px var(--fb);color:var(--fg)}
+.set output{font:700 15px var(--fd);color:var(--acc2)}
+.tabs{gap:7px;border-color:var(--line)}
+.play-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:20px}
+.play-heading h2{margin:5px 0}
+.eyebrow{display:block;font:700 10px var(--fd);letter-spacing:.2em;color:var(--acc2)}
+.play-status{display:flex;align-items:center;gap:8px;color:var(--good);font:700 11px var(--fd);letter-spacing:.14em;border:1px solid var(--line);padding:9px 12px}
+.play-status i{width:7px;height:7px;background:var(--good);display:inline-block;box-shadow:0 0 9px #37e08a88}
+.play-layout{grid-template-columns:minmax(0,1fr) 286px;gap:24px}
+.play-select{min-width:0}
+.mode-group{margin:0 0 18px}
+.mode-group h4{font:700 11px var(--fd);letter-spacing:.2em;color:var(--mut);margin:0 0 9px;padding-left:9px;border-left:2px solid var(--acc2)}
+.mode-group .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mode-card{min-height:82px}
+.mode-card b{font-size:19px}
+.map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}
+.map-card{min-width:0;min-height:64px;text-align:left;padding:10px 12px;background:var(--p1);border:1px solid var(--line);color:var(--fg);cursor:pointer}
+.map-card b{display:block;font:700 15px var(--fd);letter-spacing:.04em}
+.map-card small{display:block;color:var(--mut);font:400 11px var(--fb);margin-top:3px}
+.map-card:hover{border-color:var(--acc2);background:#152238}
+.map-card.on{border-color:var(--acc);background:#281722;box-shadow:inset 3px 0 var(--acc)}
+.summary{position:sticky;top:12px;background:#111a2b;border:1px solid var(--line);border-radius:0;padding:18px;gap:12px}
+.summary h3{margin:0 0 4px;color:var(--fg)}
+.srow{padding:9px 0;border-bottom:1px solid #293c5577;font:400 13px var(--fb)}
+.srow span{color:var(--mut)}
+.srow b{font:700 15px var(--fd);color:var(--fg)}
+.difficulty-block{padding-top:7px}
+.difficulty-block small{display:block;font:700 10px var(--fd);letter-spacing:.16em;color:var(--mut);margin-bottom:8px}
+.play-primary{width:100%;margin-top:8px;font-size:20px;padding:16px}
+.summary .btn.sec{width:100%}
+.summary-foot{font:400 11px/1.5 var(--fb);color:var(--mut)}
+.preset-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:8px 0 14px;padding:10px;background:#111a2b;border:1px solid var(--line)}
+.preset-label{font:700 10px var(--fd);letter-spacing:.16em;color:var(--mut);margin-right:5px}
+.settings-note{font-size:12px;margin:8px 0 16px}
+.advanced-heading{margin:24px 0 8px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--acc2)}
+.advanced-heading:before{display:none}
+.xp-grid{background:var(--bg)}
+.xp{border-radius:0;border:1px solid var(--line);background:radial-gradient(ellipse at center,#19263b 0,#111a2b 65%,#080d18 100%)}
+#sb{border-radius:0;background:#111a2bf2;border:1px solid var(--line)}
+.ov{background:#050a14e8}
+#topbar{gap:4px}
+#topbar>div{background:#111a2bdd;border:1px solid var(--line);border-radius:0;padding:5px 14px;font:700 20px var(--fd);letter-spacing:.05em}
+#sA{color:var(--acc2)}#sB{color:var(--acc)}#tmr{color:var(--fg)}
+#topobj{background:#111a2bd9;color:var(--mut);border:1px solid #293c55;padding:4px 10px;font:600 11px var(--fd);letter-spacing:.05em}
+#mm{border:1px solid var(--line);border-radius:0;background:#080d18bb}
+#botl{left:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+.hpwrap{width:230px;height:18px;border:1px solid #37e08a88;border-radius:0;background:#080d18dd}
+#hpb{border-radius:0;background:var(--good)}
+#hpt{font:700 13px var(--fd);line-height:18px;color:#fff}
+#stam{width:230px;height:4px;background:#19263b;border-radius:0;margin-top:5px}
+#stam i{border-radius:0;background:var(--acc2)}
+#ammo{right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+#am{font:800 52px/.9 var(--fd);color:var(--fg)}
+#ar{font:600 20px var(--fd);color:var(--mut)}
+#wn{font:700 13px var(--fd);letter-spacing:.14em;color:var(--acc2)}
+#util{right:22px;bottom:calc(88px + env(safe-area-inset-bottom,0px));font:500 12px var(--fb)}
+#kf div{border-radius:0;background:#111a2bdd;border-right:2px solid var(--acc);font:500 12px var(--fb)}
+#fps{font:700 11px var(--fd);color:var(--acc2)}
+#touch .tb{border-radius:0;clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,7px 100%,0 calc(100% - 7px));background:#111a2bdd;border:1px solid #edf5ff88;font:700 10px var(--fd)}
+#touch .tb:active,#touch .tb.dn{background:#ff334faa}
+#joy,#knob{border-radius:50%}
+.case-hero,.case-wallet span,.case-odds div,.case-roulette,.case-tile,.case-reward,.skin-item{border-radius:0}
+#soundbtn{border-radius:0;background:#111a2b;border-color:var(--line);font:700 11px var(--fd)}
+#pause,#end,#load{font-family:var(--fd)}
+@media(max-width:900px){.play-layout{grid-template-columns:1fr}.summary{position:static;order:-1}.mode-group .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+ #menu{flex-direction:column}
+ #nav{width:100%;height:auto;min-height:0;flex-direction:row;align-items:center;gap:5px;padding:8px max(8px,env(safe-area-inset-left,0px));overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--line)}
+ #logo,#prof,.ng{display:none}
+ #nav button{flex:0 0 auto;white-space:nowrap;font-size:12px;padding:9px 11px;border:1px solid transparent;border-left:1px solid transparent}
+ #nav button.on{border:1px solid var(--line);border-left:1px solid var(--line)}
+ #nav button[data-p="play"]{font-size:14px;margin:0;padding:10px 15px}
+ #page{width:100%;min-height:0;padding:18px 14px calc(24px + env(safe-area-inset-bottom,0px))}
+ .play-heading{align-items:flex-start;flex-direction:column}
+ .play-status{display:none}
+ .play-layout{grid-template-columns:1fr;gap:16px}
+ .summary{order:-1}
+ .mode-group .grid{grid-template-columns:1fr}
+ .mode-card{min-height:70px}
+ .map-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .set{grid-template-columns:1fr auto;gap:6px}
+ .set input[type=range]{grid-column:1/3;order:3}
+ .tabs{overflow-x:auto;flex-wrap:nowrap}
+ .tab{flex:0 0 auto}
+ .xp-grid{grid-template-columns:1fr 1fr}
+ #botl{left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:scale(.78);transform-origin:bottom left}
+ #ammo{right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:scale(.78);transform-origin:bottom right}
+ #util{right:12px;bottom:calc(75px + env(safe-area-inset-bottom,0px));transform:scale(.78);transform-origin:bottom right}
+ #mm{left:8px;top:calc(8px + env(safe-area-inset-top,0px));transform:scale(.78);transform-origin:top left}
+ #topbar{top:calc(8px + env(safe-area-inset-top,0px));gap:3px}
+ #topbar>div{min-width:48px;padding:4px 8px;font-size:16px}
+ #topobj{top:calc(42px + env(safe-area-inset-top,0px));max-width:75vw;overflow:hidden;text-overflow:ellipsis}
+ #kf{right:8px;top:calc(72px + env(safe-area-inset-top,0px))}
+}
+@media(max-width:420px){#page{padding-left:10px;padding-right:10px}.map-grid{grid-template-columns:1fr 1fr}.hpwrap,#stam{width:205px}#botl{transform:scale(.7);transform-origin:bottom left}#ammo{transform:scale(.7);transform-origin:bottom right}.xp-grid{gap:6px}}
 </style>
 
 <canvas id="gl" width="1366" height="607"></canvas>
@@ -1775,12 +1915,16 @@ function pvStart(){pvStop();const cv=$('#wcv');if(!cv)return;let r;try{r=new THR
   if(st.auto)st.ry+=dt*.6;let ex=0,ez=0,ey=0;if(pvInsp>0){pvInsp-=dt;const k=clamp(1-pvInsp/2.6,0,1),env=Math.sin(Math.min(1,k*1.15)*Math.PI);ex=-.35*env+Math.sin(k*Math.PI*2)*.25;ey=-.9*env*Math.sin(k*Math.PI*1.5+.4);ez=.6*env*Math.sin(k*Math.PI*2.2);}
   root.rotation.set(st.rx+ex,st.ry+ey,ez);r.render(sc,cam);};requestAnimationFrame(loop);}
 function page(p,ig){if(p==='adm'&&!isOwner())p='play';curPage=p;if(ig!==undefined)ingame=ig;renderNav();const el=$('#page');el.scrollTop=0;let h='';
- if(p==='play'){const md=MODES[sel.mode],mn=sel.map==='auto'?MAPS[md.map].n+' (auto)':MAPS[sel.map].n;h=`<h2>JOGAR</h2><p class="sub">Escolha o modo e o mapa. A partida é montada com bots.</p>
-  <div class="play-layout"><div><h3>Modo</h3><div class="grid">${Object.entries(MODES).map(([k,m])=>`<button class="card ${sel.mode===k?'on':''}" data-mode="${k}"><b>${m.n}</b><small>${m.d}</small></button>`).join('')}</div>
-  <h3>Mapa</h3><div><span class="pill ${sel.map==='auto'?'on':''}" data-map="auto">Automático</span>${Object.entries(MAPS).map(([k,m])=>`<span class="pill ${sel.map===k?'on':''}" data-map="${k}">${m.n}</span>`).join('')}</div></div>
-  <aside class="summary"><h3>Sua partida</h3><div class="srow"><span>Modo</span><b>${md.n}</b></div><div class="srow"><span>Mapa</span><b>${mn}</b></div><div class="srow"><span>Armas</span><b>${W[P.loadout.pri].n} + ${W[P.loadout.sec].n}</b></div>${md.rounds?`<div class="srow"><span>Total de rodadas</span><select id="roundLimitSelect" style="max-width:130px"><option value="15" ${sel.roundLimit===15?'selected':''}>15 rodadas</option><option value="30" ${sel.roundLimit===30?'selected':''}>30 rodadas</option></select></div>`:''}
-  <div><small style="color:var(--mut);display:block;margin-bottom:6px">Dificuldade dos bots</small>${Object.entries(DIFF).map(([k,d])=>`<span class="pill ${sel.diff===k?'on':''}" data-diff="${k}">${d.n}</span>`).join('')}</div>
-  <button class="btn" id="go">JOGAR AGORA</button><button class="btn sec" id="gotr">TREINO RÁPIDO</button></aside></div>`;}
+ if(p==='play'){const md=MODES[sel.mode],mn=sel.map==='auto'?MAPS[md.map].n+' (auto)':MAPS[sel.map].n;
+  const modeGroups=[['CLÁSSICOS',['tdm','ffa','d1','d2','d3','d5']],['MODOS ESPECIAIS',['br','gg','ctf','rig']],['TREINO',['train']],['COMPETITIVO',['scrim']]];
+  const modeHtml=modeGroups.map(([title,ids])=>{const cards=ids.filter(k=>MODES[k]).map(k=>{const m=MODES[k];return `<button class="card mode-card ${sel.mode===k?'on':''}" data-mode="${k}"><b>${m.n}</b><small>${m.d}</small></button>`;}).join('');return cards?`<section class="mode-group"><h4>${title}</h4><div class="grid">${cards}</div></section>`:'';}).join('');
+  const mapHtml=`<button class="map-card ${sel.map==='auto'?'on':''}" data-map="auto"><b>AUTO</b><small>Escolha automática</small></button>`+Object.entries(MAPS).map(([k,m])=>`<button class="map-card ${sel.map===k?'on':''}" data-map="${k}"><b>${m.n}</b><small>${m.size}m · mapa de combate</small></button>`).join('');
+  h=`<div class="play-heading"><div><span class="eyebrow">W FIRE ASCEND / COMBATE</span><h2>JOGAR</h2><p class="sub">Selecione seu modo, escolha o mapa e entre na partida.</p></div><div class="play-status"><i></i> SISTEMA ONLINE</div></div>
+  <div class="play-layout"><div class="play-select"><h3>MODOS DE JOGO</h3>${modeHtml}
+  <h3>MAPAS DISPONÍVEIS</h3><div class="map-grid">${mapHtml}</div></div>
+  <aside class="summary"><span class="eyebrow">CONFIGURAÇÃO DA PARTIDA</span><h3>SUA PARTIDA</h3><div class="srow"><span>Modo</span><b>${md.n}</b></div><div class="srow"><span>Mapa</span><b>${mn}</b></div><div class="srow"><span>Armas</span><b>${W[P.loadout.pri].n} + ${W[P.loadout.sec].n}</b></div>${md.rounds?`<div class="srow"><span>Total de rodadas</span><select id="roundLimitSelect" style="max-width:130px"><option value="15" ${sel.roundLimit===15?'selected':''}>15 rodadas</option><option value="30" ${sel.roundLimit===30?'selected':''}>30 rodadas</option></select></div>`:''}
+  <div class="difficulty-block"><small>DIFICULDADE DOS BOTS</small>${Object.entries(DIFF).map(([k,d])=>`<span class="pill ${sel.diff===k?'on':''}" data-diff="${k}">${d.n}</span>`).join('')}</div>
+  <button class="btn play-primary" id="go">JOGAR AGORA</button><button class="btn sec" id="gotr">TREINO RÁPIDO</button><small class="summary-foot">Sua seleção é aplicada somente ao iniciar a partida.</small></aside></div>`;}
  else if(p==='arsenal'){const row=(id,slot)=>{const w=W[id],on=P.loadout[slot]===id;return `<div class="card ${on?'on':''}" data-pv="${id}" style="cursor:pointer"><b>${w.n}</b><small>${w.cat}${w.burst?' · burst':w.auto?' · automática':' · semiautomática'}</small>${stat('Dano',w.dmg*w.pel*(w.pel>1?.35:1),130)}${stat('Cadência',w.rpm,950)}${stat('Alcance',w.rng,260)}${stat('Precisão',1/(w.spr+.004)/2.2,100)}${stat('Mobilidade',(w.mob-.8)/.25*100)}<small>${w.mag}/${w.res} munição · recarga ${w.rel}s${w.scope?' · luneta '+w.scope+'x':''}</small><button class="btn sm" style="margin-top:8px" data-eq="${slot}:${id}">${on?'EQUIPADA':'EQUIPAR'}</button></div>`;};
   if(!pvId)pvId=P.loadout.pri;
   h=`<h2>ARSENAL</h2><p class="sub">Toque numa arma para ver em 3D. Arraste para girar. Equipamentos: granada, fumaça, flashbang e kit médico (teclas G, Q e H).</p>
@@ -1804,11 +1948,18 @@ function page(p,ig){if(p==='adm'&&!isOwner())p='play';curPage=p;if(ig!==undefine
  else if(p==='tutorial'){h=`<h2>TUTORIAL</h2><p class="sub">Aprenda o básico e treine contra bots fáceis.</p><div class="grid"><div class="card"><b>Movimento</b><small>WASD anda. Shift corre. Espaço pula. C desliza: funciona parado, andando ou correndo, e dá para pular no meio do slide. Obstáculos baixos são escalados automaticamente.</small></div><div class="card"><b>Combate</b><small>Botão esquerdo atira, direito mira. R recarrega. V inspeciona a arma. X ou roda do mouse troca de arma. Tiros na cabeça causam mais dano.</small></div><div class="card"><b>Equipamentos</b><small>G lança a granada selecionada. Q troca entre granada, fumaça e flashbang. H usa o kit médico.</small></div><div class="card"><b>Interface</b><small>Tab mostra o placar. O minimapa mostra aliados e inimigos que atiraram. Esc pausa.</small></div><div class="card"><b>Celular</b><small>Joystick à esquerda, arraste à direita para olhar. Use os botões para atirar, mirar, pular, agachar e recarregar.</small></div><div class="card"><b>Battle Royale</b><small>Pegue armas e kits nos itens brilhantes. Fique dentro da zona. O último vivo vence.</small></div></div><br><button class="btn" id="gotr">COMEÇAR TREINO</button>`;}
  el.innerHTML=h+(ingame?'<br><br><button class="btn sec" id="back">VOLTAR AO JOGO</button>':'');const rls=$('#roundLimitSelect');if(rls)rls.onchange=()=>{sel.roundLimit=Number(rls.value)===30?30:15;};if(p==='friends')refreshRoomList();if(p==='settings')updateCrossPreview();if(p==='arsenal')pvStart();else pvStop();}
 const SCHEMA=[
-['Sensibilidade',[['sensX','Horizontal',.1,3,.05],['sensY','Vertical',.1,3,.05],['sensAds','Mira (ADS)',.1,2,.05],['sensSniper','Sniper',.1,2,.05],['sensMult','Multiplicador geral',.2,3,.05],['sensTouch','Touchscreen',.2,3,.05],['sensPad','Controle',.2,3,.05]]],
-['Controles',[['toggleAds','Alternar para mirar','chk'],['autoSprint','Correr automático','chk'],['stamina','Stamina','chk'],['touchScale','Tamanho dos botões (touch)',.6,1.6,.05],['touchOpacity','Opacidade dos botões',.2,1,.05],['padDead','Zona morta do controle',0,.4,.01]]],
-['Vídeo',[['fov','Campo de visão (FOV)',60,120,1],['resScale','Escala de resolução',.4,1.5,.05],['renderDist','Distância de renderização',60,300,10],['shadows','Sombras','chk'],['aa','Anti-aliasing (ao recarregar)','chk'],['motion','Motion blur','chk'],['fx','Cor e vinheta (pós-processamento)','chk'],['clouds','Nuvens','chk'],['flashLight','Luz dos disparos','chk'],['showFps','Mostrar FPS','chk']]],
-['Áudio',[['vMaster','Master',0,1,.05],['vMusic','Música',0,1,.05],['vSfx','Efeitos',0,1,.05],['vGun','Tiros',0,1,.05],['vUi','Interface',0,1,.05],['vSteps','Passos',0,1,.05]]],
-['Gameplay e HUD',[['showCross','Mostrar crosshair','chk'],['crossColor','Cor do crosshair','color'],['crossSize','Tamanho do crosshair',2,30,1],['crossGap','Abertura do crosshair',0,16,1],['crossThick','Espessura',1,6,1],['crossDot','Ponto central','chk'],['dynCross','Crosshair dinâmico (abre ao andar, pular e atirar)','chk'],['dynAmt','Intensidade do crosshair dinâmico',0,2,.1],['hitmarker','Hitmarker','chk'],['dmgNum','Números de dano (cabeça vermelho, corpo amarelo)','chk'],['maxHp','Vida do jogador (vale na próxima partida)',100,400,10],['redDot','Red Dot ao mirar','chk'],['rdotColor','Cor do Red Dot','color'],['rdotSize','Tamanho do Red Dot',3,14,1],['dmgInd','Indicador de dano','chk'],['shake','Camera shake','chk'],['sway','Weapon sway','chk'],['bob','Bobbing da câmera','chk'],['killfeed','Kill feed','chk'],['minimap','Minimapa','chk'],['hudScale','Tamanho do HUD',.6,1.5,.05],['hudOpacity','Opacidade do HUD',.3,1,.05],['hudColor','Cor de destaque do HUD','color'],['mmSize','Tamanho do minimapa',.6,1.8,.05],['hudSwap','Inverter lados (vida e munição)','chk'],['hudCompact','HUD compacto','chk'],['showTimer','Mostrar timer e placar','chk'],['showUtil','Mostrar equipamentos','chk'],['showObj','Mostrar objetivo','chk'],['invertY','Inverter eixo vertical','chk']]]];
+['Sensibilidade',[['sensMult','Multiplicador geral',.2,3,.05],['sensX','Horizontal (X)',.1,3,.05],['sensY','Vertical (Y)',.1,3,.05]]],
+['Controles',[['toggleAds','Alternar para mirar','chk'],['autoSprint','Correr automático','chk'],['stamina','Stamina','chk'],['invertY','Inverter eixo vertical','chk'],['touchScale','Tamanho dos botões (touch)',.6,1.6,.05],['touchOpacity','Opacidade dos botões touch',.2,1,.05]]],
+['Vídeo',[['fov','Campo de visão (FOV)',60,120,1]]],
+['Áudio',[['vMaster','Volume geral',0,1,.05],['vMusic','Música',0,1,.05],['vSfx','Efeitos',0,1,.05]]],
+['Mira e HUD',[['showCross','Mostrar crosshair','chk'],['crossColor','Cor do crosshair','color'],['crossSize','Tamanho do crosshair',2,30,1],['crossGap','Abertura do crosshair',0,16,1],['crossThick','Espessura',1,6,1],['crossDot','Ponto central','chk'],['dynCross','Crosshair dinâmico','chk'],['hitmarker','Hitmarker','chk'],['dmgNum','Números de dano','chk'],['redDot','Red Dot ao mirar','chk'],['rdotColor','Cor do Red Dot','color'],['rdotSize','Tamanho do Red Dot',3,14,1],['dmgInd','Indicador de dano','chk'],['killfeed','Kill feed','chk'],['minimap','Minimapa','chk'],['hudScale','Tamanho do HUD',.6,1.5,.05],['mmSize','Tamanho do minimapa',.6,1.8,.05],['hudSwap','Inverter lados (vida e munição)','chk'],['hudCompact','HUD compacto','chk'],['showTimer','Mostrar timer e placar','chk'],['showUtil','Mostrar equipamentos','chk'],['showObj','Mostrar objetivo','chk']]],
+['Avançado',[
+['heading','DESEMPENHO GRÁFICO','heading'],['resScale','Escala de resolução',.4,1.5,.05],['renderDist','Distância de renderização',60,300,10],['shadows','Sombras','chk'],['aa','Anti-aliasing (ao recarregar)','chk'],['motion','Motion blur','chk'],['fx','Cor e vinheta (pós-processamento)','chk'],['clouds','Nuvens','chk'],['flashLight','Luz dos disparos','chk'],['showFps','Mostrar FPS','chk'],
+['heading','MOVIMENTO E IMERSÃO','heading'],['shake','Tremor de câmera','chk'],['sway','Balanço da arma','chk'],['bob','Balanço da câmera','chk'],
+['heading','SENSIBILIDADE DETALHADA','heading'],['sensAds','Mira (ADS)',.1,2,.05],['sensSniper','Sniper',.1,2,.05],['sensTouch','Touchscreen',.2,3,.05],['sensPad','Controle',.2,3,.05],['padDead','Zona morta do controle',0,.4,.01],
+['heading','GAMEPLAY E HUD','heading'],['maxHp','Vida máxima do jogador (próxima partida)',100,400,10],['dynAmt','Intensidade do crosshair dinâmico',0,2,.1],['hudOpacity','Opacidade do HUD',.3,1,.05],['hudColor','Cor de destaque do HUD','color'],
+['heading','ÁUDIO DETALHADO','heading'],['vGun','Volume dos tiros',0,1,.05],['vUi','Volume da interface',0,1,.05],['vSteps','Volume dos passos',0,1,.05]
+]]];
 const KN={pickup:'Pegar arma',inspect:'Inspecionar arma',fwd:'Frente',back:'Trás',left:'Esquerda',right:'Direita',jump:'Pular',crouch:'Deslizar',sprint:'Correr',reload:'Recarregar',nade:'Lançar',util:'Trocar utilitário',heal:'Kit médico',swap:'Trocar arma',score:'Placar'};
 const kn=c=>c.replace('Key','').replace('Digit','').replace('Arrow','Seta ').replace('Left','').replace('Space','Espaço');
 const XPHTML='<div class="xp-grid"><div class="xp" id="xpHip"><span class="tag">SEM MIRAR · HIP FIRE</span><div class="xc"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div><span class="help">Cor, tamanho, abertura, espessura e ponto central.</span></div><div class="xp ads" id="xpAds"><span class="tag">MIRANDO · RED DOT</span><div class="xs"></div><div class="xd"></div><span class="help">Cor e tamanho do ponto ao mirar.</span></div></div>';
@@ -1819,10 +1970,10 @@ function updateCrossPreview(){clearInterval(xpT);const h=$('#xpHip'),a=$('#xpAds
  if(S.dynCross&&S.showCross){xpPh=0;xpT=setInterval(()=>{if(!document.body.contains(c)){clearInterval(xpT);return;}xpPh=(xpPh+1)%12;const k=xpPh<2?1:xpPh<4?.5:0;c.style.setProperty('--cg',(S.crossGap+k*10*S.dynAmt)+'px');},200);}
  const d=a.querySelector('.xd');d.style.setProperty('--rc',S.rdotColor);d.style.setProperty('--rs',S.rdotSize);a.classList.toggle('off',!S.redDot);}
 let setTab='video';
-const STABS=[['video','Vídeo'],['mira','Mira e HUD'],['ctrl','Controles'],['sens','Sensibilidade'],['audio','Áudio']],SGRP={video:'Vídeo',mira:'Gameplay e HUD',ctrl:'Controles',sens:'Sensibilidade',audio:'Áudio'};
+const STABS=[['video','Vídeo'],['mira','Mira e HUD'],['ctrl','Controles'],['sens','Sensibilidade'],['audio','Áudio'],['advanced','Avançado']],SGRP={video:'Vídeo',mira:'Mira e HUD',ctrl:'Controles',sens:'Sensibilidade',audio:'Áudio',advanced:'Avançado'};
 function grpHTML(g){const items=(SCHEMA.find(x=>x[0]===g)||[g,[]])[1];let h='';
- if(g==='Gameplay e HUD')h+='<div style="margin:6px 0 8px"><span class="pill" data-hud="def">HUD padrão</span><span class="pill" data-hud="compact">Compacto</span><span class="pill" data-hud="min">Mínimo</span></div>'+XPHTML;
- for(const it of items){const[k,t,a,b,c]=it;
+ if(g==='Mira e HUD')h+='<div class="preset-row"><span class="preset-label">PRESETS DE HUD</span><span class="pill" data-hud="def">Padrão</span><span class="pill" data-hud="compact">Compacto</span><span class="pill" data-hud="min">Mínimo</span></div>'+XPHTML;
+ for(const it of items){const[k,t,a,b,c]=it;if(a==='heading'){h+='<h3 class="advanced-heading">'+t+'</h3>';continue;}
   if(a==='chk')h+=`<div class="set"><label for="s_${k}">${t}</label><span></span><input type="checkbox" id="s_${k}" data-k="${k}" ${S[k]?'checked':''}></div>`;
   else if(a==='color')h+=`<div class="set"><label for="s_${k}">${t}</label><span></span><input type="color" id="s_${k}" data-k="${k}" value="${S[k]}"></div>`;
   else h+=`<div class="set"><label for="s_${k}">${t}</label><input type="range" id="s_${k}" data-k="${k}" min="${a}" max="${b}" step="${c}" value="${S[k]}"><output>${(+S[k]).toFixed(c<1?2:0)}</output></div>`;}
@@ -1830,8 +1981,8 @@ function grpHTML(g){const items=(SCHEMA.find(x=>x[0]===g)||[g,[]])[1];let h='';
  return h;}
 function renderSettings(){let h='<h2>CONFIGURAÇÕES</h2><p class="sub">As alterações são salvas automaticamente.</p><div class="tabs">'+STABS.map(([k,n])=>`<button class="tab ${k===setTab?'on':''}" data-st="${k}">${n}</button>`).join('')+'</div>';
  if(setTab==='video'){
-  h+='<h3>Predefinições gráficas</h3><div><span class="pill" data-gp="pc">Computador fraco</span><span class="pill" data-gp="mob">Celular fraco</span><span class="pill" data-gp="med">Médio</span><span class="pill" data-gp="high">Alto</span><span class="pill" data-gp="ultra">Ultra</span></div><h3>Limite de FPS</h3><div>'+[30,60,120,144,240,0].map(f=>'<span class="pill'+(S.fps===f?' on':'')+'" data-fps="'+f+'">'+(f?f+' FPS':'Sem limite')+'</span>').join('')+'</div><p class="sub" style="margin-top:6px">O navegador não passa da taxa de atualização do seu monitor ou celular.</p><h3>Imagem</h3>';
-  h+=`<div class="set"><label>Qualidade</label><select data-sel="quality"><option value="low" ${S.quality==='low'?'selected':''}>Baixa</option><option value="medium" ${S.quality==='medium'?'selected':''}>Média</option><option value="high" ${S.quality==='high'?'selected':''}>Alta</option><option value="ultra" ${S.quality==='ultra'?'selected':''}>Ultra</option></select><span></span></div><div class="set"><label>Estilo visual</label><select data-sel="style"><option value="mc" ${S.style==='mc'?'selected':''}>Minecraft (blocos)</option><option value="clay" ${S.style==='clay'?'selected':''}>Massinha</option><option value="real" ${S.style==='real'?'selected':''}>3D Tático (realista)</option><option value="rivals" ${S.style==='rivals'?'selected':''}>Rivals (blocos táticos)</option></select><span></span></div><small style="display:block;color:var(--mut);margin:-4px 0 10px">3D Tático usa materiais PBR, textura de superfície, iluminação cinematográfica e cores naturais. Ultra aumenta resolução e distância de renderização; exige GPU mais forte. Rivals mistura personagens de bloco com cabeça maior e mundo arredondado.</small><div class="set"><label>Modo de tela</label><span><span class="pill" data-fs="1">Tela cheia</span><span class="pill" data-fs="0">Janela</span></span><span></span></div><div class="set"><label>V-Sync</label><span style="color:var(--mut)">Sempre ativo no navegador (use o limite de FPS)</span><span></span></div>`;}
+  h+='<h3>Predefinições gráficas</h3><div><span class="pill" data-gp="pc">Computador fraco</span><span class="pill" data-gp="mob">Celular fraco</span><span class="pill" data-gp="med">Médio</span><span class="pill" data-gp="high">Alto</span><span class="pill" data-gp="ultra">Ultra</span></div><h3>Limite de FPS</h3><div class="fps-presets">'+[30,60,120,144,240,0].map(f=>'<span class="pill'+(S.fps===f?' on':'')+'" data-fps="'+f+'">'+(f?f+' FPS':'Sem limite')+'</span>').join('')+'</div><p class="sub settings-note">A sincronização vertical é gerenciada pelo navegador. Use o limite de FPS para ajustar a carga e a fluidez.</p><h3>Imagem</h3>';
+  h+=`<div class="set"><label>Qualidade</label><select data-sel="quality"><option value="low" ${S.quality==='low'?'selected':''}>Baixa</option><option value="medium" ${S.quality==='medium'?'selected':''}>Média</option><option value="high" ${S.quality==='high'?'selected':''}>Alta</option><option value="ultra" ${S.quality==='ultra'?'selected':''}>Ultra</option></select><span></span></div><div class="set"><label>Estilo visual</label><select data-sel="style"><option value="mc" ${S.style==='mc'?'selected':''}>Minecraft (blocos)</option><option value="clay" ${S.style==='clay'?'selected':''}>Massinha</option><option value="real" ${S.style==='real'?'selected':''}>3D Tático (realista)</option><option value="rivals" ${S.style==='rivals'?'selected':''}>Rivals (blocos táticos)</option></select><span></span></div><small style="display:block;color:var(--mut);margin:-4px 0 10px">3D Tático usa materiais PBR, textura de superfície, iluminação cinematográfica e cores naturais. Ultra aumenta resolução e distância de renderização; exige GPU mais forte. Rivals mistura personagens de bloco com cabeça maior e mundo arredondado.</small><div class="set"><label>Modo de tela</label><span><span class="pill" data-fs="1">Tela cheia</span><span class="pill" data-fs="0">Janela</span></span><span></span></div>`;}
  h+=grpHTML(SGRP[setTab]);
  return h+'<br><button class="btn sec sm" id="rst">RESTAURAR PADRÕES</button>';}
 function exportProfileBackup(){
