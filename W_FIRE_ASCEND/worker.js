@@ -300,10 +300,18 @@ export class GameRoom extends DurableObject {
   }
 
   async onLoot(ws,p,d){
-    const m=this.match,i=d.i;if(!m||p.dead||!Number.isInteger(i)||i<0||i>127)return;
+    const m=this.match,i=d.i;
+    if(!m||p.dead||!p.position||!Number.isInteger(i)||i<0||i>127||typeof d.heal!=="boolean")return;
     const now=Date.now(),wait=MODES[m.mode].br?Infinity:19000;
     if(m.taken[i]!==undefined&&now-m.taken[i]<wait)return;
-    m.taken[i]=now;if(d.heal){p.hp=Math.min(MAX_HP,p.hp+100);ws.serializeAttachment(p);}
+    if(d.heal){
+      const heals=Number.isInteger(p.heals)?p.heals:0;
+      if(heals>=3||p.hp>=MAX_HP)return;
+      p.heals=heals+1;
+      p.hp=Math.min(MAX_HP,p.hp+100);
+      ws.serializeAttachment(p);
+    }
+    m.taken[i]=now;
     await this.save();this.broadcast({type:"loot_taken",i},ws);
   }
 
