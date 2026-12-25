@@ -514,12 +514,40 @@ const V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 
 /* ================= AUDIO ================= */
 let AC=null,NB=null,bus={},mst,musicOn=false,soundMuted=false;
+const SHOT_SAMPLE_FILES={pulse:'wfa_pistol_pulse',zip:'wfa_smg_zip',ar:'wfa_rifle_ar',breach:'wfa_shotgun_breacher',bolt:'wfa_sniper_bolt'};
+const SHOT_SAMPLE_CACHE=new Map();
+let SHOT_SAMPLE_PROMISE=null;
+function preloadShotSamples(){
+ if(!AC||SHOT_SAMPLE_PROMISE)return SHOT_SAMPLE_PROMISE;
+ SHOT_SAMPLE_PROMISE=Promise.all(Object.entries(SHOT_SAMPLE_FILES).map(async([id,file])=>{
+  try{
+   const response=await fetch('./assets/sfx/'+file+'.ogg.b64',{cache:'force-cache'});
+   if(!response.ok)throw new Error('HTTP '+response.status);
+   const encoded=(await response.text()).trim(),raw=atob(encoded),bytes=new Uint8Array(raw.length);
+   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+   const buffer=await AC.decodeAudioData(bytes.buffer);
+   SHOT_SAMPLE_CACHE.set(id,buffer);
+  }catch(err){console.warn('Som real indisponível; mantendo som padrão:',id,err);}
+ }));
+ return SHOT_SAMPLE_PROMISE;
+}
+function playShotSample(id,v=1){
+ const buffer=SHOT_SAMPLE_CACHE.get(id);
+ if(!AC||!buffer)return false;
+ try{
+  const source=AC.createBufferSource(),gain=AC.createGain();
+  source.buffer=buffer;
+  gain.gain.setValueAtTime(Math.max(0,Math.min(1.2,Number(v)||0))*.85,AC.currentTime);
+  source.connect(gain);gain.connect(bus.gun);source.start();
+  return true;
+ }catch(e){return false;}
+}
 function initAudio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;return;}
  mst=AC.createGain();mst.connect(AC.destination);for(const k of['music','sfx','gun','ui','steps']){bus[k]=AC.createGain();bus[k].connect(mst);}
  NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
- applyVol();startMusic();}
+ applyVol();startMusic();preloadShotSamples();}
 function refreshSoundButton(){const b=$('#soundbtn');if(!b)return;b.textContent=soundMuted?'SOM: OFF':'SOM: ON';b.classList.toggle('off',soundMuted);b.title=soundMuted?'Ativar som':'Silenciar som';}
-$('#soundbtn').addEventListener('click',()=>{soundMuted=!soundMuted;applyVol();refreshSoundButton();});
+$('#soundbtn').addEventListener('click',()=>{soundMuted=!soundMuted;applyVol();if(!soundMuted)preloadShotSamples();refreshSoundButton();});
 function applyVol(){if(!AC)return;mst.gain.value=soundMuted?0:S.vMaster;bus.music.gain.value=S.vMusic*.5;bus.sfx.gain.value=S.vSfx;bus.gun.gain.value=S.vGun;bus.ui.gain.value=S.vUi;bus.steps.gain.value=S.vSteps;}
 function tone(f,d,b,type='square',v=.2,sl=0,delay=0){if(!AC)return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(sl)o.frequency.exponentialRampToValueAtTime(Math.max(20,f+sl),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(bus[b]);o.start(t);o.stop(t+d+.02);}
 function nz(d,b,f,v=.4,type='lowpass',delay=0){if(!AC)return;const t=AC.currentTime+delay,s=AC.createBufferSource();s.buffer=NB;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;const g=AC.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(bus[b]);s.start(t,Math.random()*.4);s.stop(t+d+.02);}
@@ -539,7 +567,7 @@ scatter:{c:[1200,.11,1],t:[78,.26,.9],tl:[.45,800,.45],w:'square',act:[.28,.9]},
 bolt:{c:[1000,.17,1.2],t:[48,.42,1.1],tl:[1.1,500,.6],w:'sawtooth',ping:1700,act:[.55,2]},
 hawk:{mf:1,c:[1500,.09,1],t:[85,.22,.8],tl:[.55,700,.35],w:'sawtooth',ping:1900}};
 const sfx={
- shot(id,v=1){const s=SND[id]||SND.ar,c=s.c,t=s.t,tl=s.tl,k=.85*v;
+ shot(id,v=1){if(playShotSample(id,v))return;const s=SND[id]||SND.ar,c=s.c,t=s.t,tl=s.tl,k=.85*v;
   nz(c[1],'gun',c[0],c[2]*k,s.mf?'lowpass':'bandpass');if(!s.mf)nz(c[1]*.7,'gun',s.hp||c[0]*2.2,.3*k,'highpass');
   tone(t[0],t[1],'gun',s.w||'sawtooth',t[2]*k*.6,-t[0]*.6);tone(t[0]*.5,t[1]*1.4,'gun','sine',t[2]*k*.5,-t[0]*.3);
   nz(tl[0],'gun',tl[1],tl[2]*k,'lowpass',.015);
