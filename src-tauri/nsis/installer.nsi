@@ -318,7 +318,7 @@ Function WfaInstallerPage
   ${NSD_SetImage} $WfaBackgroundControl "$PLUGINSDIR\wfa-background.bmp" $WfaBackgroundImage
 
   ; Exact user logo, displayed with its original proportions.
-  ${NSD_CreateBitmap} 45% 12% 10% 14.3% ""
+  ${NSD_CreateBitmap} 45% 12% 9% 13% ""
   Pop $WfaMainLogoControl
   ${NSD_SetImage} $WfaMainLogoControl "$PLUGINSDIR\wfa-logo-main.bmp" $WfaMainLogoImage
 
@@ -334,7 +334,7 @@ Function WfaInstallerPage
   Pop $WfaAscendLabel
   SetCtlColors $WfaAscendLabel "0xFF334F" "transparent"
 
-  ${NSD_CreateBitmap} 3% 82% 5.5% 9.5% ""
+  ${NSD_CreateBitmap} 3% 81% 5% 7% ""
   Pop $WfaFooterLogoControl
   ${NSD_SetImage} $WfaFooterLogoControl "$PLUGINSDIR\wfa-logo-small.bmp" $WfaFooterLogoImage
 
@@ -361,9 +361,9 @@ Function WfaInstallerPage
   SetCtlColors $WfaDesktopCheckbox "0x91A4BA" "transparent"
   ${NSD_Uncheck} $WfaDesktopCheckbox
 
-  CreateFont $WfaTitleFont "Segoe UI" 25 700 /BOLD
+  CreateFont $WfaTitleFont "Segoe UI" 25 700
   CreateFont $WfaBodyFont "Segoe UI" 10 400
-  CreateFont $WfaButtonFont "Segoe UI" 16 700 /BOLD
+  CreateFont $WfaButtonFont "Segoe UI" 16 700
   SendMessage $WfaPoweredLabel ${WM_SETFONT} $WfaBodyFont 1
   SendMessage $WfaFireLabel ${WM_SETFONT} $WfaTitleFont 1
   SendMessage $WfaAscendLabel ${WM_SETFONT} $WfaTitleFont 1
