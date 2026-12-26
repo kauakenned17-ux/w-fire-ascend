@@ -21,3 +21,8 @@ The generated installer is uploaded as the workflow artifact:
 ## Important validation still required
 
 A successful package build is only the first milestone. The resulting application must be tested on Windows for startup, local asset paths, WebView2, pointer lock, audio, fullscreen, login, WebSocket multiplayer, and memory/FPS before it is considered ready for distribution.
+
+
+## Approved branded installer
+
+The branch `desktop/installer-brand-refresh-2026-12-26` adds the approved W FIRE ASCEND first screen to the Tauri 2 NSIS installer. The uploaded logo source is kept unchanged at `src-tauri/installer-assets/official-logo.webp`. The build pipeline creates only proportional display/icon copies and NSIS bitmap formats; it does not redraw or recolor the logo. The first screen requires acceptance of the terms and provides an optional desktop shortcut checkbox.
