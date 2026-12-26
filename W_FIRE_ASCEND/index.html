@@ -1062,7 +1062,7 @@ function loadSoldierTemplate(){
 function setSoldierAction(ud,name){
  if(!ud?.mixer||!ud.actions)return;
  const next=ud.actions[name]||ud.actions.idle||ud.actions.carry;if(!next)return;
- const rate=name==='sprint'?1.12:name==='jog'?1.02:name==='slide'?SLIDE_ANIM_RATE:name==='crouch_walk'?.88:1;
+ const rate=name==='sprint'?1.12:name==='jog'?1.02:name==='slide'?SLIDE_ANIM_RATE:name==='crouch_walk'?.92:1;
  if(ud.currentAction===next){next.setEffectiveTimeScale(rate);return;}
  const prev=ud.currentAction;ud.currentAction=next;
  next.enabled=true;next.setEffectiveWeight(1);next.setEffectiveTimeScale(rate);
@@ -1613,7 +1613,7 @@ function botUpdate(e,dt){if(e.armT>0){e.armT-=dt;if(e.armT<=0&&e.inv[1]){e.slot=
  const mv=Math.hypot(e.vx,e.vz);e.stepD+=mv*dt;if(e.stepD>2.4){e.stepD=0;const dd=Math.hypot(e.pos.x-me.pos.x,e.pos.z-me.pos.z);if(dd<22&&e.onGround)sfx.step(1-dd/22);}}
 
 /* ================= PLAYER ================= */
-const SLIDE_DURATION=1.08,SLIDE_COOLDOWN=1.08,SLIDE_ANIM_RATE=.82,PLAYER_JUMP_VELOCITY=9.1,BOT_JUMP_VELOCITY=9.0;
+const SLIDE_DURATION=1.02,SLIDE_COOLDOWN=1.02,SLIDE_ANIM_RATE=.88,PLAYER_JUMP_VELOCITY=9.1,BOT_JUMP_VELOCITY=9.0;
 let kick=0,vmKick=0,vm=null,bobT=0,bobY=0,lastNow=0,now=0,slideT=0,slideDir=V3(),coyote=0,jumpHeld=false,swapPrev=0;
 function updPlayer(dt){const e=me;
  if(e.dead){e.deathT+=dt;e.respT-=dt;if(!M.mode.nores&&e.respT<=0&&!M.over){spawnEnt(e);buildVM();}return;}
