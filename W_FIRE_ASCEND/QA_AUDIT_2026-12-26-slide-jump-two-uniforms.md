@@ -57,3 +57,7 @@ Base: `main` at `e8fc2724dccd5931270e3cc0ee4c7a4728d03f1b`
 
 ## Honest status
 Prototype code and static syntax checks are complete. The new uniform/movement behavior has **not** been visually validated in a live browser, tested in a two-client match, deployed to Cloudflare Pages, or published to the official branch.
+
+
+## Isolated preview
+On 2026-12-26, Cloudflare Pages project `wfire` was configured to create preview deployments only for this exact branch (`preview_deployment_setting=custom`; `preview_branch_includes` contains only this branch). Production branch remains `main`; production deploy configuration was not changed. The next push to this branch triggers its isolated preview deployment.
