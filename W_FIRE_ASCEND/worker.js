@@ -243,7 +243,7 @@ export class GameRoom extends DurableObject {
     if(p.position){const elapsed=Math.max(.035,Math.min(2,(now-p.lastStateAt)/1000)),rules=MODES[this.match.mode],maxHorizontal=rules.drop?32:rules.br?22:16,dx=pos.x-p.position.x,dz=pos.z-p.position.z,dy=pos.y-p.position.y;if(Math.hypot(dx,dz)>maxHorizontal*elapsed+.9)return;const maxVertical=rules.drop?90:rules.br?55:24;if(Math.abs(dy)>maxVertical*elapsed+1.1)return;}
     p.lastStateAt=now;p.position=pos;p.h=Number(d.h)<1.4?1.05:1.7;p.w=Object.hasOwn(WEAPONS,d.w)?d.w:"karambit";
     p.rotation={y:finite(d.rotation?.y,0,-Math.PI*4,Math.PI*4),p:finite(d.rotation?.p,0,-1.6,1.6)};ws.serializeAttachment(p);
-    this.broadcast({type:"state",playerId:p.id,team:p.team,position:pos,rotation:p.rotation,h:p.h,w:p.w,moving:!!d.moving},ws);
+    this.broadcast({type:"state",playerId:p.id,team:p.team,position:pos,rotation:p.rotation,h:p.h,w:p.w,moving:!!d.moving,sliding:p.h<1.4&&(d.sliding===true||!!d.moving),jumping:!!d.jumping},ws);
     if(this.match.flags)await this.updateFlags(ws,p);
     if(this.match?.zone)await this.zoneDamage(ws,p);
   }
