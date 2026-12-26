@@ -98,6 +98,8 @@ Var WfaBackgroundControl
 Var WfaMainLogoControl
 Var WfaFooterLogoControl
 Var WfaTermsCheckbox
+Var WfaTermsPrefixLabel
+Var WfaTermsNameLabel
 Var WfaDesktopCheckbox
 Var WfaCreateDesktopShortcut
 Var WfaBackgroundImage
@@ -322,15 +324,15 @@ Function WfaInstallerPage
   Pop $WfaMainLogoControl
   ${NSD_SetImage} $WfaMainLogoControl "$PLUGINSDIR\wfa-logo-main.bmp" $WfaMainLogoImage
 
-  ${NSD_CreateLabel} 40% 29.5% 20% 7% "Powered by"
+  nsDialogs::CreateControl STATIC 0x54000001 0 40% 30% 20% 7% "Powered by"
   Pop $WfaPoweredLabel
   SetCtlColors $WfaPoweredLabel "0x91A4BA" "transparent"
 
-  ${NSD_CreateLabel} 32% 36% 36% 10% "W FIRE"
+  nsDialogs::CreateControl STATIC 0x54000001 0 32% 37% 36% 10% "W FIRE"
   Pop $WfaFireLabel
   SetCtlColors $WfaFireLabel "0xEDF5FF" "transparent"
 
-  ${NSD_CreateLabel} 32% 46% 36% 10% "ASCEND"
+  nsDialogs::CreateControl STATIC 0x54000001 0 32% 47% 36% 10% "ASCEND"
   Pop $WfaAscendLabel
   SetCtlColors $WfaAscendLabel "0xFF334F" "transparent"
 
@@ -351,10 +353,18 @@ Function WfaInstallerPage
   SetCtlColors $WfaInstallButton "0xFFFFFF" "0xFF003B"
   ${NSD_OnClick} $WfaInstallButton WfaInstallClicked
 
-  ${NSD_CreateCheckBox} 71% 82% 27% 7% "Aceito os Termos de Uso"
+  ${NSD_CreateCheckBox} 71% 82% 4% 7% ""
   Pop $WfaTermsCheckbox
   SetCtlColors $WfaTermsCheckbox "0xEDF5FF" "transparent"
   ${NSD_Check} $WfaTermsCheckbox
+
+  ${NSD_CreateLabel} 76% 82% 8% 7% "Aceito os"
+  Pop $WfaTermsPrefixLabel
+  SetCtlColors $WfaTermsPrefixLabel "0xEDF5FF" "transparent"
+
+  ${NSD_CreateLabel} 84% 82% 15% 7% "Termos de Uso"
+  Pop $WfaTermsNameLabel
+  SetCtlColors $WfaTermsNameLabel "0xFF334F" "transparent"
 
   ${NSD_CreateCheckBox} 71% 91% 28% 7% "Criar atalho na área de trabalho"
   Pop $WfaDesktopCheckbox
@@ -370,6 +380,8 @@ Function WfaInstallerPage
   SendMessage $WfaBrandLabel ${WM_SETFONT} $WfaTitleFont 1
   SendMessage $WfaTaglineLabel ${WM_SETFONT} $WfaBodyFont 1
   SendMessage $WfaInstallButton ${WM_SETFONT} $WfaButtonFont 1
+  SendMessage $WfaTermsPrefixLabel ${WM_SETFONT} $WfaBodyFont 1
+  SendMessage $WfaTermsNameLabel ${WM_SETFONT} $WfaBodyFont 1
 
   nsDialogs::Show
 FunctionEnd
