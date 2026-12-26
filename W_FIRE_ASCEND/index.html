@@ -1371,7 +1371,7 @@ function giveWeapons(e){const m=M.mode;
 function applyMesh(e){if(!e.mesh)return;e.mesh.userData.gun.visible=true;}
 function spawnEnt(e){const m=M.mode;let sp;const cands=m.t==='team'?map.spawns[e.team]:map.ffa;
  let best=null,bs=-1;const n=m.t==='team'?cands.length:12;for(let i=0;i<n;i++){const c=m.t==='team'?cands[i%cands.length]:pick(cands);let md=1e9;for(const o of ents)if(o!==e&&!o.dead&&enemy(e,o))md=Math.min(md,Math.hypot(o.pos.x-c.x,o.pos.z-c.z));if(m.t==='team')md+=Math.random()*8;if(md>bs){bs=md;best=c;}}
- sp=best||V3();e.pos.set(sp.x+(m.t==='team'?rnd(-.4,.4):0),sp.y||0,sp.z);e.vx=e.vy=e.vz=0;e.hp=maxHp(e);e.dead=false;e.protect=1.6;e.h=1.7;e.crouch=false;e.yaw=Math.atan2(-e.pos.x,-e.pos.z)+(m.t==='team'?0:rnd(-1,1));e.pitch=0;e.dmgLog={};e.dmgT={};e.carry=-1;e.bloom=0;
+ sp=best||V3();e.pos.set(sp.x+(m.t==='team'?rnd(-.4,.4):0),sp.y||0,sp.z);e.vx=e.vy=e.vz=0;e.hp=maxHp(e);e.dead=false;e.protect=1.6;e.h=1.7;e.crouch=false;e.sliding=false;e.landAnimT=0;if(e.isMe){slideT=0;slideCd=0;}e.yaw=Math.atan2(-e.pos.x,-e.pos.z)+(m.t==='team'?0:rnd(-1,1));e.pitch=0;e.dmgLog={};e.dmgT={};e.carry=-1;e.bloom=0;
  if(!m.gg||!e.inv.length)giveWeapons(e);else{const id=LADDER[e.ladder];e.inv=[knife(),{id,mag:W[id].mag,res:e.isMe?W[id].res:9999}];e.armT=3;e.slot=1;e.reload=0;e.equipT=.35;}
  if(e.mesh){e.mesh.visible=true;e.mesh.rotation.x=0;e.mesh.position.y=0;rebuildGun(e);}}
 function rebuildGun(e){if(!e?.mesh)return;const ud=e.mesh.userData;if(!ud?.gun)return;const par=ud.weaponAnchor||ud.gun.parent||e.mesh;if(ud.gun.parent)ud.gun.parent.remove(ud.gun);const id=e.inv?.[e.slot]?.id||'karambit',prev=S.style;if(prev==='rivals')S.style='mc';const g=buildGun(id,e.isMe?CAT.skin[P.eq.skin].c:teamCol(e.team),true);S.style=prev;g.position.copy(ud.gunPos||V3(.3,1.05,-.3));if(ud.gunRot)g.rotation.copy(ud.gunRot);if(ud.gunScale)g.scale.setScalar(ud.gunScale);par.add(g);ud.gun=g;}
@@ -1630,7 +1630,7 @@ function updPlayer(dt){const e=me;
  // slide
  if(slideReq){slideReq=0;if(e.onGround&&slideT<=0&&slideCd<=0){slideT=SLIDE_DURATION;slideCd=SLIDE_COOLDOWN;if(Math.hypot(wx,wz)>.1)slideDir.set(wx,0,wz).normalize();else if(spd>2)slideDir.set(e.vx,0,e.vz).normalize();else slideDir.set(-Math.sin(e.yaw),0,-Math.cos(e.yaw));sfx.jump();}}
  sprintPrev=sprint||spd>9.5;sprintNow=sprint;
- if(slideT>0){slideT=Math.max(0,slideT-dt);setCrouch(e,true);const k=clamp(slideT/SLIDE_DURATION,0,1);const sp=4+9.6*k*k;e.vx=slideDir.x*sp;e.vz=slideDir.z*sp;if(!e.onGround)slideT=0;}
+ if(slideT>0){slideT=Math.max(0,slideT-dt);const slideActive=slideT>0&&e.onGround;setCrouch(e,slideActive);const k=clamp(slideT/SLIDE_DURATION,0,1);const sp=4+9.6*k*k;e.vx=slideDir.x*sp;e.vz=slideDir.z*sp;if(!e.onGround)slideT=0;}
  else setCrouch(e,crouchWant);
  e.sliding=slideT>0&&e.onGround;
  let speed=(sprint?10.5:7)*w.mob*(S.adm.speed||1);if(e.crouch)speed=3.8;if(e.ads)speed*=.65;
