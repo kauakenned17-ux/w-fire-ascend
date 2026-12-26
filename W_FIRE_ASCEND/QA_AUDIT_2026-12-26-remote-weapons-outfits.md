@@ -1,4 +1,7 @@
 # W FIRE ASCEND — QA round: remote weapons and soldier outfits
+
+> **Superseded by the newer movement/uniform review:** the earlier prototype below described eight outfit color variants. The current design is now exactly two fixed team uniforms (FIRE and ASCEND), with slide/jump tuning and character-proportion fixes documented in [QA_AUDIT_2026-12-26-slide-jump-two-uniforms.md](./QA_AUDIT_2026-12-26-slide-jump-two-uniforms.md). Do not use the earlier eight-variant description as the current design.
+
 Date: 2026-12-26
 Branch: `fix/remote-weapons-outfit-variants-preview-2026-12-26`
 Base: `main` at `e8fc2724dccd5931270e3cc0ee4c7a4728d03f1b`
