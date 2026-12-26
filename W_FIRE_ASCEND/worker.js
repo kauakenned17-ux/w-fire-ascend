@@ -127,7 +127,7 @@ export default {
         if (room.length < 4) return new Response("Código inválido",{status:400,headers:CORS});
         return env.GAME_ROOM.getByName(room).fetch(request);
       }
-      return Response.json({service:"W FIRE ASCEND multiplayer",protocol:7,endpoints:["/health","/room?code=ABCD","/auth/register","/auth/login","/auth/me","/auth/profile","/auth/recover","/auth/claim-owner"]},{headers:CORS});
+      return Response.json({service:"W FIRE ASCEND multiplayer",protocol:8,endpoints:["/health","/room?code=ABCD","/auth/register","/auth/login","/auth/me","/auth/profile","/auth/recover","/auth/claim-owner"]},{headers:CORS});
     } catch (error) {
       console.error("WFA request failure", {path:url.pathname, message:String(error?.message || error), stack:String(error?.stack || "")});
       if (url.pathname.startsWith("/auth/")) {
