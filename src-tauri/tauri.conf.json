@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "W FIRE ASCEND",
+  "version": "0.1.0",
+  "identifier": "com.wfireascend.desktop",
+  "build": {
+    "frontendDist": "../W_FIRE_ASCEND"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "W FIRE ASCEND",
+        "width": 1280,
+        "height": 720,
+        "minWidth": 960,
+        "minHeight": 540,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "category": "Game",
+    "shortDescription": "W FIRE ASCEND - Windows Edition",
+    "longDescription": "W FIRE ASCEND multiplayer FPS for Windows.",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}
