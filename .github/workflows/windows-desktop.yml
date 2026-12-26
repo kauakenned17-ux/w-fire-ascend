@@ -4,10 +4,11 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - desktop/windows-edition-tauri-2026-12-26
+      - desktop/installer-brand-refresh-2026-12-26
     paths:
       - "W_FIRE_ASCEND/**"
       - "src-tauri/**"
+      - "tools/**"
       - ".github/workflows/windows-desktop.yml"
 
 permissions:
@@ -32,8 +33,18 @@ jobs:
       - name: Install Tauri CLI v2
         run: cargo install tauri-cli --version "^2" --locked
 
+      - name: Set up Python for image preparation
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Prepare exact W FIRE ASCEND brand assets
+        run: |
+          python -m pip install --disable-pip-version-check pillow
+          python tools/prepare-installer-assets.py
+
       - name: Generate application icons
-        run: cargo tauri icon src-tauri/app-icon.svg --output src-tauri/icons
+        run: cargo tauri icon src-tauri/app-icon.png --output src-tauri/icons
 
       - name: Build NSIS installer
         run: cargo tauri build --bundles nsis
