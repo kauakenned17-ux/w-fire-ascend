@@ -1267,13 +1267,13 @@ function buildCharMC(col,acc,wid,skin){const g=new THREE.Group(),legs=[];
  const mark=new THREE.Mesh(new THREE.OctahedronGeometry(.11),new THREE.MeshBasicMaterial({color:col,depthTest:false,transparent:true,fog:false}));mark.position.y=2.15;mark.renderOrder=997;mark.visible=false;g.add(mark);
  g.userData={legs,gun,armL,armR,head:hp,mark,gunPos:V3(0,-.6,0),gunRot:new THREE.Euler(-Math.PI/2,0,0)};return g;}
 const SOLDIER_OUTFITS={
-  0:{body:0x91a59c,lower:0x5c6d61,gear:0x31473d,accent:0x62a69c},
-  1:{body:0xa88b74,lower:0x665040,gear:0x3a2d24,accent:0xc17b4d}
+  0:{body:0x718b73,lower:0x354b39,gear:0x24372a,accent:0x9bb49a},
+  1:{body:0xb18460,lower:0x68482f,gear:0x3d2c20,accent:0xd6a276}
 };
 const SOLDIER_OUTFIT_MATERIAL_CACHE=new Map();
 function soldierNodeKey(node){return String(node?.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');}
-function soldierOutfitZone(mesh){const name=soldierNodeKey(mesh);if(/patch|insignia|badge|stripe|mark/.test(name))return 'accent';if(/head|face|skin|hair|eye|teeth|mouth|jaw|glove|hand|finger/.test(name))return 'skin';if(/helmet|vest|armor|armour|chest|torso|jacket|shirt|coat|sleeve|backpack|pouch|shoulder|belt|body/.test(name))return 'gear';if(/leg|pants|trouser|boot|shoe|foot|knee/.test(name))return 'lower';try{const bounds=new THREE.Box3().setFromObject(mesh),center=new THREE.Vector3();if(!bounds.isEmpty()){bounds.getCenter(center);if(center.y>1.5)return 'skin';if(center.y<.68)return 'lower';return 'body';}}catch(e){}return 'body';}
-function getSoldierOutfitMaterial(source,tint){if(!source)return source;const key=(source.uuid||source.id||'mat')+':'+tint;if(SOLDIER_OUTFIT_MATERIAL_CACHE.has(key))return SOLDIER_OUTFIT_MATERIAL_CACHE.get(key);const material=source.clone();if(material.color)material.color.multiply(new THREE.Color(tint));material.userData=Object.assign({},material.userData,{wfaOutfitVariant:true});SOLDIER_OUTFIT_MATERIAL_CACHE.set(key,material);return material;}
+function soldierOutfitZone(mesh){const name=soldierNodeKey(mesh);if(/^(head|neck|handl|handr)$/.test(name)||/face|skin|hair|eye|teeth|mouth|jaw|glove|finger/.test(name))return 'skin';if(/^(upperleg|lowerleg|foot|toe)/.test(name)||/pants|trouser|boot|shoe|knee/.test(name))return 'lower';if(/^(upperchest|chest|spine|hips|torso)$/.test(name)||/helmet|vest|armor|armour|jacket|shirt|coat|sleeve|backpack|pouch|shoulder|belt/.test(name))return 'gear';if(/^(upperarm|lowerarm)$/.test(name))return 'body';if(/patch|insignia|badge|stripe|mark/.test(name))return 'accent';try{const bounds=new THREE.Box3().setFromObject(mesh),center=new THREE.Vector3();if(!bounds.isEmpty()){bounds.getCenter(center);if(center.y>1.5)return 'skin';if(center.y<.68)return 'lower';return 'body';}}catch(e){}return 'body';}
+function getSoldierOutfitMaterial(source,tint){if(!source)return source;const key=(source.uuid||source.id||'mat')+':'+tint;if(SOLDIER_OUTFIT_MATERIAL_CACHE.has(key))return SOLDIER_OUTFIT_MATERIAL_CACHE.get(key);const material=source.clone();material.map=null;material.vertexColors=false;if(material.color)material.color.setHex(tint);if(material.emissive)material.emissive.setHex(0x000000);material.roughness=.88;material.metalness=.05;material.needsUpdate=true;material.userData=Object.assign({},material.userData,{wfaOutfitVariant:true,wfaTeamTint:tint});SOLDIER_OUTFIT_MATERIAL_CACHE.set(key,material);return material;}
 function applySoldierOutfit(rig,team){const teamId=team===0?0:1,palette=SOLDIER_OUTFITS[teamId];rig.updateMatrixWorld(true);rig.traverse(node=>{if(!node.isMesh||!node.material)return;const zone=soldierOutfitZone(node);if(zone==='skin')return;const tint=palette[zone]||palette.body;if(Array.isArray(node.material))node.material=node.material.map(m=>getSoldierOutfitMaterial(m,tint));else node.material=getSoldierOutfitMaterial(node.material,tint);});rig.userData.wfaOutfitTeam=teamId;return {team:teamId,palette};}
 function findSoldierWeaponParent(rig){const nodes=[];rig.traverse(node=>{if(node.isBone)nodes.push(node);});const exactHand=new Set(['mixamorigrighthand','righthand','handr','handright','righthandend']);let hand=nodes.find(node=>exactHand.has(soldierNodeKey(node)));if(!hand)hand=nodes.find(node=>/^(?:mixamorig)?righthand(?:end)?$/.test(soldierNodeKey(node)));if(hand)return {parent:hand,position:new THREE.Vector3(0,0,-.025),rotation:new THREE.Euler(-Math.PI/2,0,Math.PI/2),scale:.82,kind:'right-hand'};const forearm=nodes.find(node=>['mixamorigrightforearm','rightforearm','forearmr','lowerarmr'].includes(soldierNodeKey(node)));if(forearm)return {parent:forearm,position:new THREE.Vector3(0,-.14,0),rotation:new THREE.Euler(-Math.PI/2,0,Math.PI/2),scale:.76,kind:'right-forearm-fallback'};const anchor=new THREE.Group();anchor.name='WFA_REMOTE_WEAPON_FALLBACK';anchor.position.set(.28,1.04,.16);rig.add(anchor);console.warn('[W FIRE ASCEND] Osso da mão direita não encontrado no Soldier GLB; usando ponto de fixação alternativo.');return {parent:anchor,position:new THREE.Vector3(0,0,0),rotation:new THREE.Euler(-Math.PI/2,0,Math.PI/2),scale:.72,kind:'body-fallback'};}
 function buildSoldierChar(col,acc,wid,skin,appearanceSeed,team){
@@ -1295,7 +1295,7 @@ function buildSoldierChar(col,acc,wid,skin,appearanceSeed,team){
  actions.jump_land=findClip(/jump_land/)||actions.crouch||actions.idle;
  const outfit=applySoldierOutfit(rig,Number.isInteger(team)?team:1);
  const mount=findSoldierWeaponParent(rig);
- const gun=buildGun(wid,skin||acc);gun.position.copy(mount.position);gun.rotation.copy(mount.rotation);gun.scale.setScalar(mount.scale);mount.parent.add(gun);
+ const gun=buildGunProcedural(wid,skin||acc,true);gun.position.copy(mount.position);gun.rotation.copy(mount.rotation);gun.scale.setScalar(mount.scale);gun.renderOrder=3;gun.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.renderOrder=3;}});mount.parent.add(gun);
  const mark=new THREE.Mesh(new THREE.OctahedronGeometry(.11),new THREE.MeshBasicMaterial({color:col,depthTest:false,transparent:true,fog:false}));
  mark.position.y=2.12;mark.renderOrder=997;mark.visible=false;g.add(mark);
  const ud={gun,weaponAnchor:mount.parent,gunPos:gun.position.clone(),gunRot:gun.rotation.clone(),gunScale:mount.scale,weaponMountKind:mount.kind,outfitTeam:outfit.team,mixer,actions,currentAction:null,mark,rig,hand:mount.parent};
@@ -1374,7 +1374,7 @@ function spawnEnt(e){const m=M.mode;let sp;const cands=m.t==='team'?map.spawns[e
  sp=best||V3();e.pos.set(sp.x+(m.t==='team'?rnd(-.4,.4):0),sp.y||0,sp.z);e.vx=e.vy=e.vz=0;e.hp=maxHp(e);e.dead=false;e.protect=1.6;e.h=1.7;e.crouch=false;e.sliding=false;e.landAnimT=0;if(e.isMe){slideT=0;slideCd=0;}e.yaw=Math.atan2(-e.pos.x,-e.pos.z)+(m.t==='team'?0:rnd(-1,1));e.pitch=0;e.dmgLog={};e.dmgT={};e.carry=-1;e.bloom=0;
  if(!m.gg||!e.inv.length)giveWeapons(e);else{const id=LADDER[e.ladder];e.inv=[knife(),{id,mag:W[id].mag,res:e.isMe?W[id].res:9999}];e.armT=3;e.slot=1;e.reload=0;e.equipT=.35;}
  if(e.mesh){e.mesh.visible=true;e.mesh.rotation.x=0;e.mesh.position.y=0;rebuildGun(e);}}
-function rebuildGun(e){if(!e?.mesh)return;const ud=e.mesh.userData;if(!ud?.gun)return;const par=ud.weaponAnchor||ud.gun.parent||e.mesh;if(ud.gun.parent)ud.gun.parent.remove(ud.gun);const id=e.inv?.[e.slot]?.id||'karambit',prev=S.style;if(prev==='rivals')S.style='mc';const g=buildGun(id,e.isMe?CAT.skin[P.eq.skin].c:teamCol(e.team),true);S.style=prev;g.position.copy(ud.gunPos||V3(.3,1.05,-.3));if(ud.gunRot)g.rotation.copy(ud.gunRot);if(ud.gunScale)g.scale.setScalar(ud.gunScale);par.add(g);ud.gun=g;}
+function rebuildGun(e){if(!e?.mesh)return;const ud=e.mesh.userData;if(!ud?.gun)return;const par=ud.weaponAnchor||ud.gun.parent||e.mesh;if(ud.gun.parent)ud.gun.parent.remove(ud.gun);const id=e.inv?.[e.slot]?.id||'karambit',prev=S.style;if(prev==='rivals')S.style='mc';const tint=e.isMe?CAT.skin[P.eq.skin].c:teamCol(e.team),g=ud.rig?buildGunProcedural(id,tint,true):buildGun(id,tint,true);S.style=prev;g.position.copy(ud.gunPos||V3(.3,1.05,-.3));if(ud.gunRot)g.rotation.copy(ud.gunRot);if(ud.gunScale)g.scale.setScalar(ud.gunScale);g.renderOrder=3;g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.renderOrder=3;}});par.add(g);ud.gun=g;}
 function rebuildCharacterStyle(){for(const e of ents){if(!e.mesh)continue;const old=e.mesh,visible=old.visible,pos=old.position.clone(),rot=old.rotation.clone(),scale=old.scale.clone(),espVisible=old.userData.esp?.visible; if(!e.isMe)scene.remove(old);const mesh=buildChar(teamCol(e.team),0xffffff,e.inv?.[e.slot]?.id||'pulse',teamCol(e.team),e.id,e.team);mesh.traverse(o=>{if(o.isMesh)o.castShadow=true;});const esp=new THREE.Mesh(new THREE.BoxGeometry(.9,1.9,.9),new THREE.MeshBasicMaterial({color:0xff3050,wireframe:true,depthTest:false,transparent:true,fog:false}));esp.position.y=.95;esp.renderOrder=998;esp.visible=!!espVisible;mesh.add(esp);mesh.userData.esp=esp;mesh.position.copy(pos);mesh.rotation.copy(rot);mesh.scale.copy(scale);mesh.visible=visible;e.mesh=mesh;if(!e.isMe)scene.add(mesh);if(e.inv?.length)rebuildGun(e);}}
 
 /* ================= MATCH ================= */
@@ -2096,99 +2096,3 @@ if(initGL()){loadSoldierTemplate();buildMap('arena');rollMissions();saveP();page
 </script>
 
 </body></html>
-<!-- W FIRE ASCEND: publish same production build to wfire.pages.dev -->
-+M.economy;const box=$('#roundbuy');if(box){const st=box.querySelector('#buystate');if(st)st.textContent='Saldo: else if(d.type==='match_finished'){if(M&&!M.over){const won=d.winnerId?d.winnerId===multiPlayer.id:me.team===d.winner;endMatch(won,d.winner===-1&&!d.winnerId?'Empate':won?'Você venceu a partida!':'O adversário venceu a partida');}}else if(d.type==='match_started'){multiMatchActive=true;const mm=d.match||{};netMatch=mm;netStart=performance.now()+500;netStatus('PARTIDA ONLINE INICIADA','Sala '+multiRoom+' · '+(multiRoster.length)+' jogador(es).');matchmakeOnline(mm.mode||sel.mode,mm.map||sel.map,mm.diff||sel.diff);}else if(d.type==='error'){netStatus('NÃO FOI POSSÍVEL INICIAR',d.message||'Verifique a sala.');}else if(d.type==='host_changed'){multiRoster=multiRoster.map(p=>({...p,host:p.id===d.playerId}));paintRoster();}};ws.onerror=()=>netStatus('ERRO DE CONEXÃO','Senha incorreta, sala indisponível ou falha de conexão.');ws.onclose=()=>{if(multiSocket===ws){multiSocket=null;multiPlayer=null;multiRoster=[];multiMatchActive=false;removeRemoteAvatars();paintRoster();netStatus('DESCONECTADO','A conexão com a sala foi encerrada.');refreshRoomList();}};}
-let netMatch=null,netStart=0;sel.roundLimit=15;
-function matchmakeOnline(m,mp,df){$('#load').hidden=false;$('#loadt').textContent='Preparando partida online...';setTimeout(()=>{$('#load').hidden=true;multiMatchActive=true;startMatch(m,mp,df);},500);}
-async function hashRoomPassword(value){const bytes=new TextEncoder().encode(value);const digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');}
-async function refreshRoomList(){const box=$('#roomDirectory');if(!box)return;try{const r=await fetch('https://w-fire-multiplayer.kauakenned2k26.workers.dev/rooms',{cache:'no-store'});const data=await r.json();if(!r.ok||!data.ok)throw new Error('Não foi possível carregar as salas.');const term=($('#roomSearch')?.value||'').trim().toLocaleLowerCase();const rooms=(data.rooms||[]).filter(x=>String(x.name||'').toLocaleLowerCase().includes(term));box.innerHTML='';if(!rooms.length){box.innerHTML='<small>Nenhuma sala aberta encontrada.</small>';return;}for(const room of rooms){const row=document.createElement('div');row.className='row';row.style.cssText='justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)';const info=document.createElement('div');info.style.cssText='display:flex;flex-direction:column;min-width:0';const title=document.createElement('b');title.textContent=room.name;const meta=document.createElement('small');meta.textContent=room.players+'/'+room.max_players+' jogadores · '+(room.bots_enabled?'Bots configurados':'Sem bots');info.append(title,meta);const btn=document.createElement('button');btn.className='btn sm';btn.textContent='ENTRAR';btn.dataset.roomjoin=room.code;btn.disabled=Number(room.players)>=Number(room.max_players);row.append(info,btn);box.append(row);}}catch(e){box.textContent=e.message||'Erro ao carregar salas.';}}
-function openRoomCreate(){const panel=$('#roomCreatePanel');if(panel){panel.hidden=false;$('#roomNameInput')?.focus();}}
-async function createOnlineRoom(){const panel=$('#roomCreatePanel');if(!panel)return;const roomName=($('#roomNameInput')?.value||'').trim(),password=$('#roomPassInput')?.value||'';if(roomName.length<3){netStatus('NOME INVÁLIDO','Digite pelo menos 3 caracteres para a sala.');return;}if(password.length<4){netStatus('SENHA INVÁLIDA','Use uma senha com pelo menos 4 caracteres.');return;}const code=Math.random().toString(36).slice(2,8).toUpperCase(),passwordHash=await hashRoomPassword(password);const opts={create:true,roomName,maxPlayers:$('#roomMaxInput')?.value||10,bots:!!$('#roomBotsInput')?.checked,botCount:$('#roomBotCountInput')?.value||0,botDiff:$('#roomBotDiffInput')?.value||'medium'};panel.hidden=true;connectRoom(code,passwordHash,opts);}
-async function joinListedRoom(code){const password=prompt('Digite a senha da sala:');if(password===null)return;if(password.length<4){netStatus('SENHA INVÁLIDA','A senha precisa ter pelo menos 4 caracteres.');return;}connectRoom(code,await hashRoomPassword(password));}
-function joinOnlineRoom(){refreshRoomList();}
-function leaveOnlineRoom(){if(multiSocket){const ws=multiSocket;multiSocket=null;ws.close();}removeRemoteAvatars();multiRoom='';multiPlayer=null;multiRoster=[];multiMatchActive=false;const display=$('#roomdisplay');if(display)display.textContent='—';paintRoster();netStatus('DESCONECTADO','Você saiu da sala.');}
-async function copyRoomCode(){if(!multiRoom)return;try{await navigator.clipboard.writeText(multiRoom);netStatus('CÓDIGO COPIADO',`Compartilhe ${multiRoom} com seus amigos.`);}catch{netStatus('CÓDIGO DA SALA',multiRoom+' — copie manualmente.');}}
-/* ================= BOOT ================= */
-$('#authGoLogin').addEventListener('click',()=>authGateShow('login'));
-$('#authGoRegister').addEventListener('click',()=>authGateShow('register'));
-$('#authGuest').addEventListener('click',authGuest);
-$('#authBack').addEventListener('click',()=>authGateShow('welcome'));
-$('#authForgot').addEventListener('click',()=>authGateShow('recover'));
-$('#authSubmit').addEventListener('click',authSubmit);
-$('#authContinue').addEventListener('click',()=>{$('#accountGate').hidden=true;page('play');renderNav();});
-$('#authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')authSubmit();});
-authInit();
-if(initGL()){buildMap('arena');rollMissions();saveP();page('play');
- if(!P.tut){P.tut=true;saveP();}
- addEventListener('pointerdown',()=>initAudio(),{once:true});
- addEventListener('keydown',()=>initAudio(),{once:true});
- requestAnimationFrame(frame);}
-})();
-</script>
-
-</body></html>
-<!-- W FIRE ASCEND: publish same production build to wfire.pages.dev -->
-+M.economy+' · Colete: '+(me.armor||0)+'/100 · Capacete: '+(me.helmet?'Sim':'Não');}msg(d.message||'Compra confirmada');}else msg(d.message||'Não foi possível comprar');}else if(d.type==='match_finished'){if(M&&!M.over){const won=d.winnerId?d.winnerId===multiPlayer.id:me.team===d.winner;endMatch(won,d.winner===-1&&!d.winnerId?'Empate':won?'Você venceu a partida!':'O adversário venceu a partida');}}else if(d.type==='match_started'){multiMatchActive=true;const mm=d.match||{};netMatch=mm;netStart=performance.now()+500;netStatus('PARTIDA ONLINE INICIADA','Sala '+multiRoom+' · '+(multiRoster.length)+' jogador(es).');matchmakeOnline(mm.mode||sel.mode,mm.map||sel.map,mm.diff||sel.diff);}else if(d.type==='error'){netStatus('NÃO FOI POSSÍVEL INICIAR',d.message||'Verifique a sala.');}else if(d.type==='host_changed'){multiRoster=multiRoster.map(p=>({...p,host:p.id===d.playerId}));paintRoster();}};ws.onerror=()=>netStatus('ERRO DE CONEXÃO','Senha incorreta, sala indisponível ou falha de conexão.');ws.onclose=()=>{if(multiSocket===ws){multiSocket=null;multiPlayer=null;multiRoster=[];multiMatchActive=false;removeRemoteAvatars();paintRoster();netStatus('DESCONECTADO','A conexão com a sala foi encerrada.');refreshRoomList();}};}
-let netMatch=null,netStart=0;sel.roundLimit=15;
-function matchmakeOnline(m,mp,df){$('#load').hidden=false;$('#loadt').textContent='Preparando partida online...';setTimeout(()=>{$('#load').hidden=true;multiMatchActive=true;startMatch(m,mp,df);},500);}
-async function hashRoomPassword(value){const bytes=new TextEncoder().encode(value);const digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');}
-async function refreshRoomList(){const box=$('#roomDirectory');if(!box)return;try{const r=await fetch('https://w-fire-multiplayer.kauakenned2k26.workers.dev/rooms',{cache:'no-store'});const data=await r.json();if(!r.ok||!data.ok)throw new Error('Não foi possível carregar as salas.');const term=($('#roomSearch')?.value||'').trim().toLocaleLowerCase();const rooms=(data.rooms||[]).filter(x=>String(x.name||'').toLocaleLowerCase().includes(term));box.innerHTML='';if(!rooms.length){box.innerHTML='<small>Nenhuma sala aberta encontrada.</small>';return;}for(const room of rooms){const row=document.createElement('div');row.className='row';row.style.cssText='justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)';const info=document.createElement('div');info.style.cssText='display:flex;flex-direction:column;min-width:0';const title=document.createElement('b');title.textContent=room.name;const meta=document.createElement('small');meta.textContent=room.players+'/'+room.max_players+' jogadores · '+(room.bots_enabled?'Bots configurados':'Sem bots');info.append(title,meta);const btn=document.createElement('button');btn.className='btn sm';btn.textContent='ENTRAR';btn.dataset.roomjoin=room.code;btn.disabled=Number(room.players)>=Number(room.max_players);row.append(info,btn);box.append(row);}}catch(e){box.textContent=e.message||'Erro ao carregar salas.';}}
-function openRoomCreate(){const panel=$('#roomCreatePanel');if(panel){panel.hidden=false;$('#roomNameInput')?.focus();}}
-async function createOnlineRoom(){const panel=$('#roomCreatePanel');if(!panel)return;const roomName=($('#roomNameInput')?.value||'').trim(),password=$('#roomPassInput')?.value||'';if(roomName.length<3){netStatus('NOME INVÁLIDO','Digite pelo menos 3 caracteres para a sala.');return;}if(password.length<4){netStatus('SENHA INVÁLIDA','Use uma senha com pelo menos 4 caracteres.');return;}const code=Math.random().toString(36).slice(2,8).toUpperCase(),passwordHash=await hashRoomPassword(password);const opts={create:true,roomName,maxPlayers:$('#roomMaxInput')?.value||10,bots:!!$('#roomBotsInput')?.checked,botCount:$('#roomBotCountInput')?.value||0,botDiff:$('#roomBotDiffInput')?.value||'medium'};panel.hidden=true;connectRoom(code,passwordHash,opts);}
-async function joinListedRoom(code){const password=prompt('Digite a senha da sala:');if(password===null)return;if(password.length<4){netStatus('SENHA INVÁLIDA','A senha precisa ter pelo menos 4 caracteres.');return;}connectRoom(code,await hashRoomPassword(password));}
-function joinOnlineRoom(){refreshRoomList();}
-function leaveOnlineRoom(){if(multiSocket){const ws=multiSocket;multiSocket=null;ws.close();}removeRemoteAvatars();multiRoom='';multiPlayer=null;multiRoster=[];multiMatchActive=false;const display=$('#roomdisplay');if(display)display.textContent='—';paintRoster();netStatus('DESCONECTADO','Você saiu da sala.');}
-async function copyRoomCode(){if(!multiRoom)return;try{await navigator.clipboard.writeText(multiRoom);netStatus('CÓDIGO COPIADO',`Compartilhe ${multiRoom} com seus amigos.`);}catch{netStatus('CÓDIGO DA SALA',multiRoom+' — copie manualmente.');}}
-/* ================= BOOT ================= */
-$('#authGoLogin').addEventListener('click',()=>authGateShow('login'));
-$('#authGoRegister').addEventListener('click',()=>authGateShow('register'));
-$('#authGuest').addEventListener('click',authGuest);
-$('#authBack').addEventListener('click',()=>authGateShow('welcome'));
-$('#authForgot').addEventListener('click',()=>authGateShow('recover'));
-$('#authSubmit').addEventListener('click',authSubmit);
-$('#authContinue').addEventListener('click',()=>{$('#accountGate').hidden=true;page('play');renderNav();});
-$('#authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')authSubmit();});
-authInit();
-if(initGL()){buildMap('arena');rollMissions();saveP();page('play');
- if(!P.tut){P.tut=true;saveP();}
- addEventListener('pointerdown',()=>initAudio(),{once:true});
- addEventListener('keydown',()=>initAudio(),{once:true});
- requestAnimationFrame(frame);}
-})();
-</script>
-
-<style id="ascend-store-hud-polish">
-:root{--fd:"Barlow Condensed","Arial Narrow",sans-serif;--fb:"Barlow",Arial,sans-serif}
-html,body,button,input,select{font-family:var(--fb);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
-h1,h2,h3,h4,.btn,#logo,.big,.card b,#topbar,#ammo,#wn,.case-title,.case-kicker{font-family:var(--fd);font-synthesis:none}
-#soundbtn{display:none!important}#util{display:none!important}
-.dn{font-family:"Barlow Condensed",Arial,sans-serif;font-weight:700;-webkit-text-stroke:.55px #000;text-shadow:0 1px 2px #000,0 0 3px #0009;letter-spacing:-.025em}
-.dn.bd{font-size:15px}.dn.hd{font-size:22px}
-.cosmetic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-.cosmetic-card{display:flex;flex-direction:column;gap:7px;text-align:left;padding:10px;background:linear-gradient(145deg,#19263b,#101a2a);border:1px solid #293c55;color:#edf5ff;cursor:pointer;min-width:0}
-.cosmetic-card:hover{border-color:#26d9f2;transform:translateY(-2px)}
-.cosmetic-card>b{font:700 17px var(--fd);letter-spacing:.02em}.cosmetic-card>small{font:600 12px var(--fb);color:#91a4ba}
-.cos-preview{height:112px;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at center,#263a55,#0b1321 75%);border:1px solid #293c55}
-.cos-preview>span{position:absolute;left:8px;bottom:6px;font:700 9px var(--fd);letter-spacing:.13em;color:#91a4ba}
-.weapon-cos svg{width:94%;filter:drop-shadow(0 5px 5px #0009)}
-.title-preview{flex-direction:column;gap:4px;background:linear-gradient(130deg,#1c2c43,#101827)}
-.title-preview small{font:700 9px var(--fd);letter-spacing:.2em;color:#91a4ba}
-.title-preview strong{font:900 25px var(--fd);color:#edf5ff;text-shadow:0 0 14px #26d9f266}
-.icon-preview strong{font-size:48px;color:#edf5ff;text-shadow:0 0 18px #26d9f2}
-.fx-preview b{font:800 20px var(--fd);z-index:1;text-shadow:0 2px 8px #000}
-.fx-preview i{position:absolute;width:7px;height:7px;background:#ffb41f;box-shadow:0 0 12px currentColor;animation:cos-particle 1.7s ease-in-out infinite}
-.fx-preview i:nth-child(1){left:25%;top:25%;background:#ff334f}.fx-preview i:nth-child(2){right:25%;top:30%;background:#26d9f2;animation-delay:.3s}.fx-preview i:nth-child(3){left:35%;bottom:24%;background:#37e08a;animation-delay:.6s}.fx-preview i:nth-child(4){right:32%;bottom:22%;animation-delay:.9s}
-@keyframes cos-particle{0%,100%{transform:translateY(8px) rotate(0) scale(.65);opacity:.45}50%{transform:translateY(-12px) rotate(130deg) scale(1.3);opacity:1}}
-.skin-preview{height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:radial-gradient(ellipse at 50% 55%,#263a55,#0b1321 78%);border:1px solid #293c55;margin-bottom:8px}
-.skin-preview svg{width:96%;filter:drop-shadow(0 5px 5px #000a)}.skin-preview small{font:700 9px var(--fd);letter-spacing:.14em;color:#91a4ba}
-.skin-preview.large{height:155px;margin:12px 0}.skin-preview.large svg{max-height:120px}
-@media(max-width:600px){.cosmetic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cos-preview{height:92px}.skin-preview{height:90px}}
-
-.case-roulette{height:160px}.case-tile{flex:0 0 154px;height:132px;gap:2px}.case-tile .skin-preview{width:100%;height:82px;margin:0;background:radial-gradient(ellipse,#263a55,#111a2b);border:0}.case-tile .skin-preview svg{width:100%;height:62px}.case-tile .skin-preview small{display:none}.case-tile>b{font-size:10px;line-height:1.1}.case-tile>small{font-size:9px}.case-track{gap:8px}.case-roulette:before{z-index:5}@media(max-width:600px){.case-roulette{height:138px}.case-tile{flex-basis:132px;height:116px}.case-tile .skin-preview{height:68px}.case-tile .skin-preview svg{height:52px}}</style><style id="ascend-case-tile-polish">
-.case-tile{height:108px;flex-basis:144px;padding:5px;gap:3px}
-.case-tile-preview{height:54px;width:100%;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#263a55,#111a2b)}
-.case-tile-preview svg{width:96%;filter:drop-shadow(0 3px 3px #0009)}
-.case-tile b{font:700 11px var(--fd)}.case-tile small{font:700 9px var(--fd)}
-@media(max-width:600px){.case-tile{flex-basis:126px;height:96px}.case-tile-preview{height:44px}}
-</style></body></html>
-<!-- W FIRE ASCEND: publish same production build to wfire.pages.dev -->
