@@ -1908,7 +1908,7 @@ function update(dt){if(M?.mode.rounds&&!M.over){if(M.phase==='buy'){M.phaseT-=dt
   if(e.dead){e.deathT+=dt;if(e.mesh){e.mesh.rotation.x=-Math.min(1.5,e.deathT*4);e.mesh.position.y=Math.max(0,.4-e.deathT*.5);if(e.deathT>3)e.mesh.visible=false;}
    if(!M.mode.nores){e.respT-=dt;if(e.respT<=0&&!M.over){spawnEnt(e);}}continue;}
   if(e.protect>0)e.protect-=dt;if(e.air)airBot(e,dt);else botUpdate(e,dt);
-  if(e.mesh){e.mesh.position.set(e.pos.x,e.pos.y,e.pos.z);e.mesh.rotation.y=e.yaw;animChar(e,dt);e.mesh.scale.y=e.h/1.7;}}
+  if(e.mesh){e.mesh.position.set(e.pos.x,e.pos.y,e.pos.z);e.mesh.rotation.y=e.yaw;animChar(e,dt);}}
  if(me.dead)for(const e of ents)if(e.mesh&&!e.isMe&&e.protect>0)e.mesh.visible=!(Math.floor(now*14)%2)||!e.dead;
  updNades(dt);updZone(dt);updPickups(dt);updateDroppedWeapons(dt);updFlags(dt);updDoors(dt);
  if(me.carry>=0&&0){}
