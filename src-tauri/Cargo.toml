@@ -1,0 +1,16 @@
+[package]
+name = "w-fire-ascend"
+version = "0.1.0"
+description = "W FIRE ASCEND - Windows Edition"
+authors = ["W FIRE ASCEND"]
+edition = "2021"
+
+[lib]
+name = "w_fire_ascend_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
