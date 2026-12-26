@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - desktop/windows-edition-tauri-2026-12-26
       - desktop/installer-brand-refresh-2026-12-26
     paths:
       - "W_FIRE_ASCEND/**"
