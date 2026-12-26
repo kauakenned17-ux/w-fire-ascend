@@ -1,14 +1,23 @@
+from io import BytesIO
 from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "src-tauri" / "installer-assets"
 
-# Keep the uploaded logo file unchanged. The following outputs are only
-# technical format/size copies required by NSIS and Windows icon packaging.
-logo = Image.open(ASSETS / "official-logo.webp").convert("RGB")
-background = Image.open(ASSETS / "installer-background.webp").convert("RGB")
-ASSETS.mkdir(parents=True, exist_ok=True)
+# Keep the uploaded logo file unchanged. The source is a WebP container with
+# one byte beyond its RIFF-declared length; Pillow's WebP decoder rejects that
+# trailing byte. Decode a bounded in-memory view without rewriting the source.
+def open_riff_image(path):
+    raw = path.read_bytes()
+    if len(raw) >= 12 and raw[:4] == b"RIFF":
+        declared_length = int.from_bytes(raw[4:8], "little") + 8
+        if 12 <= declared_length <= len(raw):
+            raw = raw[:declared_length]
+    return Image.open(BytesIO(raw)).convert("RGB")
+
+logo = open_riff_image(ASSETS / "official-logo.webp")
+background = open_riff_image(ASSETS / "installer-background.webp")
 
 background.save(ASSETS / "installer-background.bmp", format="BMP")
 
