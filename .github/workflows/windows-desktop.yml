@@ -41,7 +41,7 @@ jobs:
 
       - name: Prepare exact W FIRE ASCEND brand assets
         run: |
-          python -m pip install --disable-pip-version-check pillow
+          python -m pip install --disable-pip-version-check pillow imageio-ffmpeg
           python tools/prepare-installer-assets.py
 
       - name: Generate application icons
