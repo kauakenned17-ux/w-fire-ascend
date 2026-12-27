@@ -405,7 +405,7 @@ input[type=checkbox]{accent-color:var(--acc)}
   <h3>Mapa</h3><div><span class="pill on" data-map="auto">Automático</span><span class="pill " data-map="arena">Arena Urbana</span><span class="pill " data-map="base">Base Militar</span><span class="pill " data-map="city">Cidade Abandonada</span><span class="pill " data-map="ware">Armazém Industrial</span><span class="pill " data-map="desert">Deserto</span><span class="pill " data-map="future">Cyber Futurista</span><span class="pill " data-map="duel">Duelo (pequeno)</span><span class="pill " data-map="br">Ilha Grande (BR)</span><span class="pill " data-map="comp">Arena Competitiva (simétrica)</span><span class="pill " data-map="rig">Plataforma de Petróleo</span></div></div>
   <aside class="summary"><h3>Sua partida</h3><div class="srow"><span>Modo</span><b>Team Deathmatch</b></div><div class="srow"><span>Mapa</span><b>Arena Urbana (auto)</b></div><div class="srow"><span>Armas</span><b>Assault AR + Pulse P9</b></div>
   <div><small style="color:var(--mut);display:block;margin-bottom:6px">Dificuldade dos bots</small><span class="pill " data-diff="easy">Fácil</span><span class="pill on" data-diff="medium">Média</span><span class="pill " data-diff="hard">Difícil</span></div>
-  <button class="btn" id="go">JOGAR AGORA</button><button class="btn sec" id="gotr">TREINO RÁPIDO</button></aside></div></main></div>
+  <button class="btn" id="go">JOGAR AGORA</button></aside></div></main></div>
 <div id="pause" class="ov" hidden=""></div>
 <div id="end" class="ov" hidden=""></div>
 
@@ -602,25 +602,13 @@ const PRIM=['zip','bal9','sting','ar','dmr','burst','storm','breach','scatter','
 const LADDER=['pulse','wasp','zip','bal9','sting','ar','burst','storm','breach','dmr','hawk','bolt'];
 const BOTW=['zip','bal9','ar','burst','wasp','sting','storm','breach','dmr','hawk'];
 const MAPS={
-arena:{n:'Arena Urbana',size:64,sky:0x8fd3ff,ground:0x7bc47f,pal:[0xff8fa3,0x5ec9ff,0xffd166,0xa78bfa,0x6ee7b7],c:{crate:26,cont:6,wall:10,bld:6,plat:2,tree:8,gate:4,barrel:8,lamp:6,bush:8},lt:[1.15,.75,0xfff0d8,[30,60,20]],veg:0x4caf50},
-base:{n:'Base Militar',size:72,sky:0xa9dcc0,ground:0x6aa05c,pal:[0x8cc56d,0xb7d96c,0x5fa05a,0xf2c14e],c:{crate:24,cont:8,wall:16,bld:4,plat:2,tree:10,gate:4,barrel:10,lamp:4,bush:14},lt:[1.1,.7,0xe8f5cc,[-35,55,25]],veg:0x3e9a45},
-city:{n:'Cidade Abandonada',size:78,sky:0xb7b2c4,ground:0x8a83b8,pal:[0xb7a5e6,0xf0a6ca,0x8ec5ff,0xffd9a0],c:{crate:20,cont:4,wall:12,bld:12,plat:1,gate:6,barrel:6,lamp:12,bush:4},lt:[1.3,.45,0xdfe3f5,[20,70,-30]],veg:0x5aa05a},
-ware:{n:'Armazém Industrial',size:58,sky:0x9aa5b1,ground:0xa9b4c4,pal:[0xff9f43,0x4d9bff,0xff6b6b,0xb8c4d0],c:{crate:22,cont:16,wall:8,bld:2,plat:3,gate:6,barrel:14,lamp:4},lt:[1.0,.6,0xffe2b8,[40,50,10]]},
-desert:{n:'Deserto',size:82,sky:0xffd9a0,ground:0xf0c987,pal:[0xe8a95b,0xf5cf94,0xd48a4a,0xc0703a],c:{crate:16,cont:2,wall:14,bld:6,plat:2,gate:2,barrel:4,bush:6},lt:[1.2,.98,0xffc878,[70,34,30]],veg:0x9aa84a},
-future:{n:'Cyber Futurista',size:70,sky:0x2b2f63,ground:0x1c2040,pal:[0x7c4dff,0x00e5ff,0xff2e93,0x3a3f7a],c:{crate:20,cont:4,wall:12,bld:6,plat:5,gate:4,lamp:8},neon:1,lt:[.85,.45,0x9ab0ff,[-30,60,30]]},
-duel:{n:'Duelo (pequeno)',size:36,sky:0x9ad0ff,ground:0x7dbb8f,pal:[0xffffff,0xff7a8a,0x5ec9ff,0xffd166],c:{crate:10,cont:2,wall:4,bld:2,plat:1,tree:2,gate:1,bush:2},lt:[1.15,.75,0xffffff,[30,60,20]]},
-br:{n:'Ilha Grande (BR)',size:230,sky:0x8fd3ff,ground:0x74c46a,pal:[0xfff3d6,0xe8b27a,0xb7a5e6,0x5ec9ff,0xff7a8a],c:{crate:70,cont:22,wall:40,bld:44,plat:6,tree:40,gate:10,barrel:20,lamp:8,bush:60},br:1,lt:[1.15,.75,0xfff0d8,[30,60,20]]},
-comp:{n:'Arena Competitiva (simétrica)',size:68,sky:0xbfe3ff,ground:0x9bb5a0,pal:[0xd9dee8,0x8fa3c0,0xf0b46a,0x7aa0d0],c:{crate:22,cont:6,wall:14,bld:4,plat:2,gate:6,barrel:6,lamp:6,bush:4},lt:[1.1,.8,0xffffff,[30,60,20]],veg:0x5aa05a},
-rig:{n:'Plataforma de Petróleo',size:100,sky:0x9fd4ff,ground:0x5d636d,pal:[0xe0a82e],c:{},rig:1}};
+container_yard:{n:'CONTAINER YARD',size:66,sky:0x9aa9b8,ground:0x626d78,pal:[0xb83b43,0x286b9b,0xd3a43a,0x697987,0x394b5c],c:{crate:20,cont:20,wall:10,plat:2,gate:2,barrel:8,lamp:5},lt:[1.08,.72,0xe4edf5,[28,58,18]]},
+cargo_depot:{n:'CARGO DEPOT',size:60,sky:0x8999a8,ground:0x555f69,pal:[0x9f343b,0x24577f,0xc18c2e,0x77818a,0x303d49],c:{crate:26,cont:14,wall:14,bld:2,plat:3,gate:4,barrel:10,lamp:6},lt:[.98,.68,0xd5e0e8,[-32,54,20]]}
+};
 const MODES={
-tdm:{n:'Team Deathmatch',d:'Duas equipes 4v4. Primeiro a 30 abates.',t:'team',size:4,limit:30,time:300,map:'arena'},
-d1:{n:'1v1',d:'Duelo competitivo. Primeiro a 10.',t:'ffa',bots:1,limit:10,time:240,map:'duel'},
-d2:{n:'2v2',d:'Pequenas equipes. Primeiro a 15.',t:'team',size:2,limit:15,time:240,map:'ware'},
-d3:{n:'3v3',d:'Competitivo em equipes. Primeiro a 20.',t:'team',size:3,limit:20,time:300,map:'base'},
-d5:{n:'5v5',d:'Competitivo tradicional no mapa simétrico. Primeiro a 30.',t:'team',size:5,limit:30,time:420,map:'comp'},
-br:{n:'Battle Royale',d:'16 jogadores, zona que fecha, loot e sobrevivência.',t:'ffa',bots:15,limit:0,time:1200,map:'br',nores:1,br:1},
-train:{n:'Treino',d:'3 bots fáceis, sem limite. Teste armas e mapas.',t:'ffa',bots:3,limit:0,time:1800,map:'arena',train:1},
-rig:{n:'Queda na Plataforma',d:'Salte do avião sobre uma plataforma de petróleo de 3 níveis, pegue loot e sobreviva. A zona fecha.',t:'ffa',bots:15,limit:0,time:900,map:'rig',nores:1,br:1,drop:1}};
+arena:{n:'ARENA',d:'Cada jogador por si. Até 8 combatentes. Primeiro a 25 eliminações.',t:'ffa',bots:7,limit:25,time:360,map:'container_yard'},
+team:{n:'TEAM ARENA',d:'WOLVES contra EAGLES. Duas equipes de 5. Primeiro a 40 eliminações.',t:'team',size:5,limit:40,time:420,map:'cargo_depot'}
+};
 const DIFF={easy:{n:'Fácil',react:.6,err:.07,turn:3,dmg:.5,eye:.2},medium:{n:'Média',react:.32,err:.04,turn:5.5,dmg:.75,eye:.35},hard:{n:'Difícil',react:.16,err:.02,turn:9,dmg:1,eye:.55}};
 const CAT={
 skin:[{n:'Padrão',c:0x4dabf7,p:0},{n:'Magma',c:0xff6b3d,p:200},{n:'Neon',c:0x39ff88,p:300},{n:'Violeta',c:0xb26bff,p:400},{n:'Ouro',c:0xffc83d,p:800},{n:'Glacial',c:0xbdf3ff,p:500},{n:'Rosa',c:0xff5fa8,p:300},{n:'Carbono',c:0x30343f,p:600}],
@@ -1612,11 +1600,11 @@ function updPlayer(dt){const e=me;
  // slide
  if(slideReq){slideReq=0;if(e.onGround&&slideT<=0&&slideCd<=0){slideT=.92;slideCd=.95;if(Math.hypot(wx,wz)>.1)slideDir.set(wx,0,wz).normalize();else if(spd>2)slideDir.set(e.vx,0,e.vz).normalize();else slideDir.set(-Math.sin(e.yaw),0,-Math.cos(e.yaw));sfx.jump();}}
  sprintPrev=sprint||spd>9.5;sprintNow=sprint;
- if(slideT>0){slideT-=dt;setCrouch(e,true);const k=slideT/.92;const sp=4+9.6*k*k;e.vx=slideDir.x*sp;e.vz=slideDir.z*sp;if(!e.onGround)slideT=0;}
+ if(slideT>0){slideT-=dt;setCrouch(e,true);const k=slideT/.92;const sp=4.5+10.2*k*k;e.vx=slideDir.x*sp;e.vz=slideDir.z*sp;if(!e.onGround)slideT=0;}
  else setCrouch(e,crouchWant);
- let speed=(sprint?10.5:7)*w.mob*(S.adm.speed||1);if(e.crouch)speed=3.8;if(e.ads)speed*=.65;
- if(slideT<=0){if(e.onGround){const k=wl>0?18:22,f=1-Math.exp(-k*dt);e.vx+=(wx*speed-e.vx)*f;e.vz+=(wz*speed-e.vz)*f;}
-  else if(wl>0){const wd=Math.hypot(wx,wz)||1,dx=wx/wd,dz=wz/wd,cur=e.vx*dx+e.vz*dz,add=Math.max(0,Math.min(70*dt,3.4-cur));e.vx+=dx*add;e.vz+=dz*add;const l2=Math.hypot(e.vx,e.vz);if(l2>13){e.vx*=13/l2;e.vz*=13/l2;}}}
+ let speed=(sprint?11.5:7.8)*w.mob*(S.adm.speed||1);if(e.crouch)speed=3.8;if(e.ads)speed*=.65;
+ if(slideT<=0){if(e.onGround){const k=wl>0?22:25,f=1-Math.exp(-k*dt);e.vx+=(wx*speed-e.vx)*f;e.vz+=(wz*speed-e.vz)*f;}
+  else if(wl>0){const wd=Math.hypot(wx,wz)||1,dx=wx/wd,dz=wz/wd,cur=e.vx*dx+e.vz*dz,add=Math.max(0,Math.min(82*dt,3.8-cur));e.vx+=dx*add;e.vz+=dz*add;const l2=Math.hypot(e.vx,e.vz);if(l2>13){e.vx*=13/l2;e.vz*=13/l2;}}}
  // jump
  if(e.onGround)coyote=.08;else coyote-=dt;
  if(inp.jump)jbuf=.12;else jbuf-=dt;if(jbuf>0&&coyote>0&&e.vy<=.1){jbuf=0;e.vy=8.6*(S.adm.jump||1);coyote=0;sfx.jump();if(slideT>0){slideT=0;e.vx*=1.05;e.vz*=1.05;}}
@@ -1892,7 +1880,7 @@ function update(dt){if(M?.mode.rounds&&!M.over){if(M.phase==='buy'){M.phaseT-=dt
  if(M.mode.br&&me.dead&&!M.over)checkEnd();}
 
 /* ================= MENU UI ================= */
-let curPage='play',ingame=false,sel={mode:'tdm',map:'auto',diff:'medium'};
+let curPage='play',ingame=false,sel={mode:'arena',map:'auto',diff:'medium'};
 const NAV=[['play','JOGAR'],['arsenal','ARSENAL'],['custom','PERSONALIZAÇÃO'],['shop','LOJA'],['missions','MISSÕES'],['profile','PERFIL'],['friends','AMIGOS'],['settings','CONFIGURAÇÕES'],['adm','PAINEL ADM'],['tutorial','TUTORIAL']];
 const NAVG=[['PARTIDA',[['play','JOGAR']]],['EQUIPAMENTO',[['arsenal','ARSENAL'],['custom','PERSONALIZAÇÃO'],['shop','LOJA']]],['PROGRESSO',[['missions','MISSÕES'],['profile','PERFIL'],['friends','AMIGOS']]],['SISTEMA',[['settings','CONFIGURAÇÕES'],['adm','PAINEL ADM'],['tutorial','TUTORIAL']]]];
 function renderNav(){const lv=level(P.xp),pr=(P.xp-lvXp(lv))/(lvXp(lv+1)-lvXp(lv));
@@ -1916,7 +1904,7 @@ function pvStart(){pvStop();const cv=$('#wcv');if(!cv)return;let r;try{r=new THR
   root.rotation.set(st.rx+ex,st.ry+ey,ez);r.render(sc,cam);};requestAnimationFrame(loop);}
 function page(p,ig){if(p==='adm'&&!isOwner())p='play';curPage=p;if(ig!==undefined)ingame=ig;renderNav();const el=$('#page');el.scrollTop=0;let h='';
  if(p==='play'){const md=MODES[sel.mode],mn=sel.map==='auto'?MAPS[md.map].n+' (auto)':MAPS[sel.map].n;
-  const modeGroups=[['CLÁSSICOS',['tdm','d1','d2','d3','d5']],['MODOS ESPECIAIS',['br','rig']],['TREINO',['train']]];
+  const modeGroups=[['MODOS DISPONÍVEIS',['arena','team']]];
   const modeHtml=modeGroups.map(([title,ids])=>{const cards=ids.filter(k=>MODES[k]).map(k=>{const m=MODES[k];return `<button class="card mode-card ${sel.mode===k?'on':''}" data-mode="${k}"><b>${m.n}</b><small>${m.d}</small></button>`;}).join('');return cards?`<section class="mode-group"><h4>${title}</h4><div class="grid">${cards}</div></section>`:'';}).join('');
   const mapHtml=`<button class="map-card ${sel.map==='auto'?'on':''}" data-map="auto"><b>AUTO</b><small>Escolha automática</small></button>`+Object.entries(MAPS).map(([k,m])=>`<button class="map-card ${sel.map===k?'on':''}" data-map="${k}"><b>${m.n}</b><small>${m.size}m · mapa de combate</small></button>`).join('');
   h=`<div class="play-heading"><div><span class="eyebrow">W FIRE ASCEND / COMBATE</span><h2>JOGAR</h2><p class="sub">Selecione seu modo, escolha o mapa e entre na partida.</p></div><div class="play-status"><i></i> SISTEMA ONLINE</div></div>
