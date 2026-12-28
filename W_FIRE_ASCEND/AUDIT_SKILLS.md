@@ -117,3 +117,27 @@ Estas especialidades devem ser aplicadas em toda alteração do projeto. São ch
 
 
 - **Publicação:** commit `2ddd2db936200cebff4745e44ad6bc06cb766274` publicado no projeto Pages `wfire`; deployment de produção `d32a7750-b615-4c13-96d4-e2a66f63ec22` finalizou com status `success`. O endereço fixo `https://wfire.pages.dev` foi mantido.
+
+
+## Atualização 2026-12-28 — protótipo de vitrine 3D da loja
+
+- Substituídos os SVGs genéricos de armas em `weaponSkinPreview()` por canvases que recebem renderizações reais dos modelos GLB já disponíveis no projeto.
+- A prévia aplica a textura da skin selecionada ao modelo 3D; o renderizador usa iluminação de estúdio, resolução reduzida e um único contexto WebGL compartilhado.
+- Carregamento é sequencial e sob demanda via IntersectionObserver; o contexto WebGL auxiliar é liberado quando a fila termina. O arsenal/jogo e a versão principal não foram alterados.
+- Para a skin Burst-3, ainda não existe GLB próprio no projeto; o protótipo usa temporariamente o modelo M4A1 como base visual. Isso precisa de um modelo específico antes da versão final.
+- Publicação feita apenas na branch `armory-3d-preview-20261228`, em ambiente Preview do Cloudflare Pages. Produção `wfire.pages.dev` não foi modificada.
+
+### Revisão individual — 10 especialidades
+
+1. **Code Inspector:** funções JS inline passaram na análise sintática via `new Function`; não houve teste de execução real no browser.
+2. **3D Model Inspector:** aproveitados os GLBs existentes e o pipeline GLTFLoader; a skin passa como override para o modelo de vitrine. A orientação e o enquadramento precisam ser conferidos visualmente.
+3. **Graphics Master:** SVGs genéricos removidos da vitrine de skins; renderização GLB com iluminação ambiente, key light e rim light. Captura visual real ainda pendente.
+4. **Performance Engineer:** um único WebGLRenderer auxiliar, filas sequenciais, carregamento lazy e imagens de 420×150 px; FPS, memória e tempo real de carregamento não foram medidos.
+5. **Character Specialist:** nenhuma malha, rig, animação ou lógica de personagem foi modificada.
+6. **Gameplay Tester:** nenhuma lógica de combate/partida foi alterada; teste de gameplay não executado nesta rodada.
+7. **Network Engineer:** nenhum protocolo, evento de Worker ou fluxo multiplayer foi alterado.
+8. **Security Auditor:** nenhuma nova rota de rede, permissão, entrada de autenticação ou lógica de compra foi criada; não houve teste de abuso.
+9. **UI/UX Inspector:** catálogo, destaque, inventário e roleta passaram a pedir previews de modelos 3D; usabilidade em telas pequenas e toque ainda não foi testada manualmente.
+10. **QA Director:** JavaScript parseado e deploy Preview do Pages concluído com sucesso; verificação visual em navegador, desempenho e regressões de jogo ainda pendentes.
+
+**DIABO — avaliação sem passar pano:** a vitrine deixa de mostrar silhuetas 2D e passa a usar malhas 3D reais, mas isso ainda é um protótipo técnico. Sem abrir a prévia no navegador e conferir orientação, escala, textura e carregamento, não merece ser chamado de final nem receber nota alta. A skin Burst-3 também continua usando um modelo provisório.
