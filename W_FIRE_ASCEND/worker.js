@@ -179,6 +179,14 @@ export class GameRoom extends DurableObject {
   async webSocketMessage(ws,raw){
     let d;try{d=JSON.parse(typeof raw==="string"?raw:new TextDecoder().decode(raw))}catch{return}
     const p=ws.deserializeAttachment();if(!p||!d||typeof d.type!=="string")return;
+    if(d.type==="set_team"){
+      if(this.match)return this.send(ws,{type:"team_error",message:"As equipes ficam bloqueadas depois que a partida começa."});
+      const team=Number(d.team);
+      if(team!==0&&team!==1)return this.send(ws,{type:"team_error",message:"Equipe inválida."});
+      p.team=team;ws.serializeAttachment(p);
+      this.broadcast({type:"team_changed",players:this.publicPlayers()});
+      return;
+    }
     if(d.type==="state")return this.onState(ws,p,d);
     if(d.type==="fire")return this.resolveFire(ws,p,d);
     if(d.type==="reload"){const id=String(d.weapon||""),weapon=WEAPONS[id],ammo=p.ammo?.[id],now=Date.now();if(!this.match||p.dead||!weapon||p.w!==id||!ammo||isReloading(p,id,now)||weapon[5]||ammo.mag>=weapon[6]||ammo.res<=0)return;reloadMap(p)[id]=now+weapon[8]*1000;ws.serializeAttachment(p);return;}
